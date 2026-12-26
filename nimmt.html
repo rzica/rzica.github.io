@@ -425,7 +425,7 @@
         </section>
 
         <!-- ==================== 畫面 3：牛頭王遊戲主戰場 ==================== -->
-        <section id="view-game" class="hidden w-full max-w-5xl animate-pop space-y-3">
+        <section id="view-game" class="hidden w-full max-w-5xl animate-pop space-y-2">
             <!-- 頂部回合資訊、倒數與房主控制 -->
             <div class="glass-card rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
@@ -469,24 +469,24 @@
             </div>
 
             <!-- 桌面 4 列牌區 -->
-            <div class="glass-card rounded-3xl p-3 sm:p-4 space-y-2.5">
-                <div id="g-board-rows" class="space-y-2.5">
+            <div class="glass-card rounded-2xl p-2 sm:p-3">
+                <div id="g-board-rows" class="space-y-1.5">
                     <!-- 由 JS 動態渲染 4 列牌 -->
                 </div>
             </div>
 
             <!-- 玩家手牌區（觀察者隱藏） -->
-            <div id="g-hand-panel" class="glass-card rounded-3xl p-3.5 sm:p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div id="g-hand-panel" class="glass-card rounded-2xl p-2.5 sm:p-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-2">
-                        <h3 class="text-sm font-black text-amber-300" data-i18n="yourHandTitle">🃏 你的手牌</h3>
-                        <span id="g-hand-hint" class="text-xs font-bold text-purple-200"></span>
+                        <h3 class="text-xs sm:text-sm font-black text-amber-300" data-i18n="yourHandTitle">🃏 你的手牌</h3>
+                        <span id="g-hand-hint" class="text-[11px] font-bold text-purple-200"></span>
                     </div>
-                    <button id="btn-confirm-card" type="button" onclick="app.confirmPlaySelectedCard()" disabled class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs sm:text-sm btn-3d" data-i18n="btnConfirmCard">
+                    <button id="btn-confirm-card" type="button" onclick="app.confirmPlaySelectedCard()" disabled class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs sm:text-sm btn-3d" data-i18n="btnConfirmCard">
                         ✅ 確認出牌
                     </button>
                 </div>
-                <div id="g-hand-cards" class="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-2.5 pt-2 pb-1">
+                <div id="g-hand-cards" class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 pt-1 pb-0.5">
                     <!-- 由 JS 動態填入最多 10 張手牌 -->
                 </div>
             </div>
@@ -850,18 +850,18 @@
         function renderCardHtml(num, extraCls = '', size = 'md') {
             const bulls = getCardBullheads(num);
             const sizeCls = size === 'sm'
-                ? 'w-12 h-16 sm:w-14 sm:h-20 p-1'
-                : (size === 'lg' ? 'w-16 h-24 sm:w-[74px] sm:h-28 p-1.5' : 'w-14 h-20 sm:w-16 sm:h-24 p-1.5');
-            const numCls = size === 'sm' ? 'text-base sm:text-lg' : (size === 'lg' ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl');
+                ? 'w-10 h-13 sm:w-11 sm:h-14 p-1'
+                : (size === 'lg' ? 'w-12 h-16 sm:w-14 sm:h-[74px] p-1' : 'w-11 h-14 sm:w-12 sm:h-16 p-1');
+            const numCls = size === 'sm' ? 'text-sm' : (size === 'lg' ? 'text-base sm:text-lg' : 'text-sm sm:text-base');
             const dots = '🐂'.repeat(Math.min(bulls, 5)) + (bulls === 7 ? '✨' : '');
             return `
                 <div class="nimmt-card bull-${bulls} ${sizeCls} ${extraCls} shadow-md shrink-0">
-                    <div class="w-full flex items-center justify-between text-[9px] font-black opacity-80 leading-none">
+                    <div class="w-full flex items-center justify-between text-[8px] font-black opacity-80 leading-none">
                         <span>${num}</span>
                         <span>${bulls}🐂</span>
                     </div>
                     <div class="${numCls} font-black leading-none tracking-tight">${num}</div>
-                    <div class="text-[8px] sm:text-[9px] leading-none tracking-tighter text-center truncate w-full">${dots}</div>
+                    <div class="text-[7px] sm:text-[8px] leading-none tracking-tighter text-center truncate w-full">${dots}</div>
                 </div>
             `;
         }
@@ -2200,11 +2200,11 @@
                 if (!myHand.includes(card)) return;
 
                 sfx.lock();
-                this.wsPicks[this.userId] = card;
 
                 if (this.isHost) {
                     this.hostReceivePick(this.userId, card);
                 } else if (this.mqttClient && this.roomCode) {
+                    this.wsPicks[this.userId] = card;
                     const topic = this.getTopicPick(this.roomCode, this.roomData.gameId, this.roomData.dealNum, this.roomData.turnNum, this.userId);
                     this.mqttClient.publish(topic, JSON.stringify({ card, at: Date.now() }), { qos: 1, retain: false });
                     this.renderHandPanel(this.roomData);
@@ -2249,12 +2249,13 @@
             async hostReceivePick(uid, card) {
                 if (!this.isHost || !this.wsState || this.wsState.status !== 'picking') return;
                 const hand = (this.wsState.hands || {})[uid] || [];
-                if (!hand.includes(card) || this.wsPicks[uid]) return;
+                if (!hand.includes(card) || this.wsPicks[uid] !== undefined) return;
 
                 this.wsPicks[uid] = card;
                 const activeIds = this.getDealActiveIds();
 
                 if (activeIds.length > 0 && activeIds.every(id => this.wsPicks[id] !== undefined)) {
+                    this.clearTimers();
                     await this.hostStartResolving(activeIds);
                 } else {
                     await this.publishRoomState({ pickedIds: Object.keys(this.wsPicks) });
@@ -2557,7 +2558,7 @@
                     const rowBulls = getRowBullheads(rowCards);
                     const isDanger = rowCards.length >= 5;
                     const rowDiv = document.createElement('div');
-                    rowDiv.className = `p-2.5 rounded-2xl border flex items-center justify-between gap-2 transition ${
+                    rowDiv.className = `p-1.5 sm:p-2 rounded-xl border flex items-center justify-between gap-2 transition ${
                         amChoosingRow
                             ? 'row-selectable'
                             : (isDanger ? 'bg-rose-500/15 border-rose-400/50' : 'bg-slate-900/55 border-white/12')
@@ -2569,7 +2570,7 @@
                         if (rowCards[s] !== undefined) {
                             slotsHtml += renderCardHtml(rowCards[s], '', 'md');
                         } else {
-                            slotsHtml += `<div class="w-14 h-20 sm:w-16 sm:h-24 rounded-xl border-2 border-dashed ${s === 4 ? 'border-rose-400/40 bg-rose-500/5' : 'border-white/12 bg-white/5'} flex items-center justify-center text-[10px] font-black text-white/25 shrink-0">${s + 1}</div>`;
+                            slotsHtml += `<div class="w-11 h-14 sm:w-12 sm:h-16 rounded-xl border-2 border-dashed ${s === 4 ? 'border-rose-400/40 bg-rose-500/5' : 'border-white/12 bg-white/5'} flex items-center justify-center text-[10px] font-black text-white/25 shrink-0">${s + 1}</div>`;
                         }
                     }
 
