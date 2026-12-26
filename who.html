@@ -297,7 +297,7 @@
             <div class="glass-card rounded-2xl p-3 sm:p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                     <div id="my-secret-img-wrap" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-slate-900 border-2 border-amber-400 shadow-lg shrink-0 flex items-center justify-center relative">
-                        <img id="my-secret-img" alt="Secret" class="w-full h-full object-cover">
+                        <img id="my-secret-img" alt="Secret" referrerpolicy="no-referrer" class="w-full h-full object-cover">
                         <div id="my-secret-mask" class="hidden absolute inset-0 bg-slate-900 flex items-center justify-center text-2xl">🙈</div>
                     </div>
                     <div class="min-w-0">
@@ -1586,47 +1586,64 @@
                 }
             }
 
-            async fetchWikiThumbMap(wikiTitles) {
+            async fetchWikiThumbMap(wikiTitles, host = 'en.wikipedia.org') {
                 const map = {};
                 const unique = Array.from(new Set(wikiTitles.filter(Boolean)));
-                // Wikipedia API 每次可批量查詢最多 45 個條目，極速！
+                const chunks = [];
+                // Wikipedia API 每次可批量查詢最多 45 個條目，並行發送加快載入速度
                 for (let i = 0; i < unique.length; i += 45) {
-                    const chunk = unique.slice(i, i + 45);
+                    chunks.push(unique.slice(i, i + 45));
+                }
+
+                await Promise.all(chunks.map(async (chunk) => {
                     try {
                         const ctrl = new AbortController();
-                        const tm = setTimeout(() => ctrl.abort(), 5500);
-                        const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(chunk.join('|'))}&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=240&format=json&origin=*`;
+                        const tm = setTimeout(() => ctrl.abort(), 7500);
+                        // 加上 pilicense=any，允許回傳電影、卡通、動漫角色的合理使用（Fair Use）劇照與頭像
+                        const url = `https://${host}/w/api.php?action=query&titles=${encodeURIComponent(chunk.join('|'))}&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=240&pilicense=any&format=json&origin=*`;
                         const res = await fetch(url, { signal: ctrl.signal });
                         clearTimeout(tm);
-                        if (!res.ok) continue;
+                        if (!res.ok) return;
                         const json = await res.json();
-                        const normMap = {};
-                        (json?.query?.normalized || []).forEach(n => { normMap[n.to] = n.from; });
-                        const redirMap = {};
-                        (json?.query?.redirects || []).forEach(r => { redirMap[r.to] = r.from; });
+
+                        const backLinks = {};
+                        const addBack = (to, from) => {
+                            if (!backLinks[to]) backLinks[to] = [];
+                            backLinks[to].push(from);
+                        };
+                        (json?.query?.normalized || []).forEach(n => addBack(n.to, n.from));
+                        (json?.query?.redirects || []).forEach(r => addBack(r.to, r.from));
+
                         const pages = Object.values(json?.query?.pages || {});
                         pages.forEach(p => {
-                            if (!p?.thumbnail?.source) return;
-                            const t1 = p.title;
-                            const t2 = redirMap[t1] || t1;
-                            const t3 = normMap[t2] || t2;
-                            map[t1] = p.thumbnail.source;
-                            map[t2] = p.thumbnail.source;
-                            map[t3] = p.thumbnail.source;
+                            const src = p?.thumbnail?.source;
+                            if (!src) return;
+                            // 沿著正規化與重新導向鏈回溯，確保原始查詢名稱也能準確配對縮圖
+                            const queue = [p.title];
+                            const visited = new Set();
+                            while (queue.length > 0) {
+                                const cur = queue.shift();
+                                if (!cur || visited.has(cur)) continue;
+                                visited.add(cur);
+                                map[cur] = src;
+                                map[cur.toLowerCase()] = src;
+                                (backLinks[cur] || []).forEach(prev => queue.push(prev));
+                            }
                         });
                     } catch (e) {}
-                }
+                }));
                 return map;
             }
 
             async buildBoardCharacters(selectedThemes, needed) {
                 const themes = selectedThemes && selectedThemes.length ? selectedThemes : ['anime', 'movies'];
-                const perTheme = Math.ceil((needed + 10) / themes.length);
+                // 抽取較充裕的候選池，確保過濾掉無圖條目後仍能 100% 填滿有圖角色
+                const perTheme = Math.max(Math.ceil((needed + 16) / themes.length), 16);
                 let candidates = [];
 
                 const promises = themes.map(async th => {
                     if (th === 'anime') {
-                        const ani = await this.fetchAniListCharacters(perTheme);
+                        const ani = await this.fetchAniListCharacters(Math.max(perTheme, needed));
                         if (ani.length > 0) return ani;
                         return THEME_POOLS.anime_fallback.map((x, idx) => ({
                             id: `anifb_${idx}`, zh: x[0], en: x[1], wiki: x[2], emoji: x[3], tags: x[4], cat: 'anime', sub: '動漫'
@@ -1635,7 +1652,9 @@
                     const pool = THEME_POOLS[th] || [];
                     const thObj = THEMES.find(t => t.id === th);
                     const subLbl = thObj ? thObj.zh.replace(/^[^\s]+\s/, '') : th;
-                    return [...pool].sort(() => Math.random() - 0.5).slice(0, perTheme + 6).map((x, idx) => ({
+                    // 單選主題時載入整個候選池，提高有圖角色數量
+                    const takeCount = themes.length === 1 ? pool.length : Math.min(pool.length, perTheme + 10);
+                    return [...pool].sort(() => Math.random() - 0.5).slice(0, takeCount).map((x, idx) => ({
                         id: `${th}_${idx}_${x[1].replace(/\W/g,'').slice(0,8)}`,
                         zh: x[0], en: x[1], wiki: x[2], emoji: x[3], tags: x[4], cat: th, sub: subLbl
                     }));
@@ -1644,16 +1663,31 @@
                 const results = await Promise.all(promises);
                 results.forEach(arr => candidates.push(...arr));
 
-                // 批量抓取需要維基縮圖的人物
-                const needWiki = candidates.filter(c => !c.img && c.wiki).map(c => c.wiki);
-                if (needWiki.length > 0) {
-                    const thumbMap = await this.fetchWikiThumbMap(needWiki);
+                // 第一輪：向英文維基（pilicense=any）批量抓取縮圖
+                const needEnWiki = candidates.filter(c => !c.img && c.wiki).map(c => c.wiki);
+                if (needEnWiki.length > 0) {
+                    const enMap = await this.fetchWikiThumbMap(needEnWiki, 'en.wikipedia.org');
                     candidates.forEach(c => {
-                        if (!c.img && c.wiki && thumbMap[c.wiki]) c.img = thumbMap[c.wiki];
+                        if (!c.img && c.wiki) {
+                            const hit = enMap[c.wiki] || enMap[c.wiki.toLowerCase()];
+                            if (hit) c.img = hit;
+                        }
                     });
                 }
 
-                // 去重並優先選取「有真實頭像」的角色，不足再用 Emoji 卡片補足
+                // 第二輪補漏：若仍有角色未抓到圖，改向中文維基（pilicense=any）補抓
+                const needZhWiki = candidates.filter(c => !c.img && c.zh).map(c => c.zh);
+                if (needZhWiki.length > 0) {
+                    const zhMap = await this.fetchWikiThumbMap(needZhWiki, 'zh.wikipedia.org');
+                    candidates.forEach(c => {
+                        if (!c.img && c.zh) {
+                            const hit = zhMap[c.zh] || zhMap[c.zh.toLowerCase()];
+                            if (hit) c.img = hit;
+                        }
+                    });
+                }
+
+                // 去重並嚴格優先選取「有真實圖片」的角色
                 const seen = new Set();
                 const withImg = [], noImg = [];
                 candidates.sort(() => Math.random() - 0.5).forEach(c => {
@@ -1663,6 +1697,35 @@
                     if (c.img) withImg.push(c);
                     else noImg.push(c);
                 });
+
+                // 若單選某主題且選擇 36 人大盤導致有圖角色不足，自動再向其他精選主題補抽有圖角色
+                if (withImg.length < needed) {
+                    const extraThemes = THEMES.map(t => t.id).filter(id => !themes.includes(id) && id !== 'anime');
+                    const extraPool = [];
+                    extraThemes.forEach(th => {
+                        const thObj = THEMES.find(t => t.id === th);
+                        const subLbl = thObj ? thObj.zh.replace(/^[^\s]+\s/, '') : th;
+                        (THEME_POOLS[th] || []).forEach((x, idx) => {
+                            if (!seen.has(x[0].toLowerCase())) {
+                                extraPool.push({
+                                    id: `ex_${th}_${idx}`, zh: x[0], en: x[1], wiki: x[2], emoji: x[3], tags: x[4], cat: th, sub: subLbl
+                                });
+                            }
+                        });
+                    });
+                    const pickedExtra = extraPool.sort(() => Math.random() - 0.5).slice(0, (needed - withImg.length) + 12);
+                    if (pickedExtra.length > 0) {
+                        const exMap = await this.fetchWikiThumbMap(pickedExtra.map(c => c.wiki), 'en.wikipedia.org');
+                        pickedExtra.forEach(c => {
+                            const hit = exMap[c.wiki] || exMap[c.wiki.toLowerCase()];
+                            if (hit && !seen.has(c.zh.toLowerCase())) {
+                                seen.add(c.zh.toLowerCase());
+                                c.img = hit;
+                                withImg.push(c);
+                            }
+                        });
+                    }
+                }
 
                 return [...withImg, ...noImg].slice(0, needed);
             }
@@ -1749,7 +1812,7 @@
                     div.innerHTML = `
                         <div class="w-full aspect-square bg-slate-800 relative overflow-hidden flex items-center justify-center">
                             ${c.img
-                                ? `<img src="${this.escapeHtml(c.img)}" alt="${this.escapeHtml(this.getCardName(c))}" loading="lazy" class="w-full h-full object-cover object-top" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">`
+                                ? `<img src="${this.escapeHtml(c.img)}" alt="${this.escapeHtml(this.getCardName(c))}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">`
                                 : ''
                             }
                             <div class="${c.img ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-4xl bg-gradient-to-br from-indigo-900 to-slate-900">${this.escapeHtml(c.emoji || '🎭')}</div>
