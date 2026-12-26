@@ -1432,6 +1432,14 @@
                             }
                             return;
                         }
+                        // 房主為唯一權威狀態源，忽略自己廣播後回傳的舊回音封包
+                        if (this.isHost && this.wsState) {
+                            return;
+                        }
+                        // 訪客端亦忽略較舊序號的亂序封包
+                        if (this.wsState && typeof incoming.stateSeq === 'number' && typeof this.wsState.stateSeq === 'number' && incoming.stateSeq < this.wsState.stateSeq) {
+                            return;
+                        }
                         if (!this.isHost && incoming.kickedMap?.[this.userId] && incoming.kickedMap[this.userId] >= this.myJoinedAt) {
                             this.showToast(this.t('kickedByHost'), "warning");
                             this.leaveRoom(true);
@@ -1548,7 +1556,8 @@
             publishRoomState(patch) {
                 return new Promise((resolve) => {
                     if (!this.mqttClient || !this.roomCode) { resolve(); return; }
-                    this.wsState = { ...(this.wsState || {}), ...patch };
+                    const nextSeq = ((this.wsState && typeof this.wsState.stateSeq === 'number') ? this.wsState.stateSeq : 0) + 1;
+                    this.wsState = { ...(this.wsState || {}), ...patch, stateSeq: nextSeq };
                     this.mqttClient.publish(this.getTopicState(this.roomCode), JSON.stringify(this.wsState), { qos: 1, retain: true }, () => {
                         this.rebuildAndRenderRoom();
                         resolve();
@@ -2202,54 +2211,68 @@
                 }
             }
 
+            getDealActiveIds() {
+                const hands = this.wsState?.hands || {};
+                const ids = Object.keys(hands).filter(uid => Array.isArray(hands[uid]) && hands[uid].length > 0);
+                if (ids.length > 0) return ids;
+                return Object.values(this.roomData?.players || {}).filter(p => !p.isObserver).map(p => p.id);
+            }
+
+            async hostStartResolving(activeIds) {
+                if (!this.isHost || !this.wsState || this.wsState.status !== 'picking') return;
+                this.clearTimers();
+                const newHands = JSON.parse(JSON.stringify(this.wsState.hands || {}));
+                const pickedIds = Object.keys(this.wsPicks);
+                const revealQueue = activeIds
+                    .filter(id => this.wsPicks[id] !== undefined)
+                    .map(id => {
+                        const c = this.wsPicks[id];
+                        newHands[id] = (newHands[id] || []).filter(x => x !== c);
+                        const p = (this.roomData?.players || {})[id] || {};
+                        return { uid: id, name: p.name || 'Player', avatar: p.avatar || '🐂', card: c, done: false };
+                    })
+                    .sort((a, b) => a.card - b.card);
+
+                await this.publishRoomState({
+                    status: 'resolving',
+                    hands: newHands,
+                    pickedIds,
+                    revealQueue,
+                    resolveIdx: 0,
+                    choosingPlayerId: null,
+                    choosingCard: null,
+                    lastActionText: '',
+                    lastActionType: 'info'
+                });
+            }
+
             async hostReceivePick(uid, card) {
                 if (!this.isHost || !this.wsState || this.wsState.status !== 'picking') return;
                 const hand = (this.wsState.hands || {})[uid] || [];
                 if (!hand.includes(card) || this.wsPicks[uid]) return;
 
                 this.wsPicks[uid] = card;
-                const pickedIds = Object.keys(this.wsPicks);
-                const activeIds = Object.values(this.roomData?.players || {}).filter(p => !p.isObserver).map(p => p.id);
+                const activeIds = this.getDealActiveIds();
 
-                if (activeIds.every(id => !!this.wsPicks[id])) {
-                    // 全員已出牌 → 進入開牌結算階段
-                    this.clearTimers();
-                    const newHands = JSON.parse(JSON.stringify(this.wsState.hands || {}));
-                    const revealQueue = activeIds.map(id => {
-                        const c = this.wsPicks[id];
-                        newHands[id] = (newHands[id] || []).filter(x => x !== c);
-                        const p = (this.roomData?.players || {})[id] || {};
-                        return { uid: id, name: p.name || 'Player', avatar: p.avatar || '🐂', card: c, done: false };
-                    }).sort((a, b) => a.card - b.card);
-
-                    await this.publishRoomState({
-                        status: 'resolving',
-                        hands: newHands,
-                        pickedIds,
-                        revealQueue,
-                        resolveIdx: 0,
-                        choosingPlayerId: null,
-                        choosingCard: null,
-                        lastActionText: '',
-                        lastActionType: 'info'
-                    });
+                if (activeIds.length > 0 && activeIds.every(id => this.wsPicks[id] !== undefined)) {
+                    await this.hostStartResolving(activeIds);
                 } else {
-                    await this.publishRoomState({ pickedIds });
+                    await this.publishRoomState({ pickedIds: Object.keys(this.wsPicks) });
                 }
             }
 
-            hostAutoPickMissingPlayers() {
+            async hostAutoPickMissingPlayers() {
                 if (!this.isHost || !this.wsState || this.wsState.status !== 'picking') return;
-                const activeIds = Object.values(this.roomData?.players || {}).filter(p => !p.isObserver).map(p => p.id);
+                const activeIds = this.getDealActiveIds();
                 activeIds.forEach(uid => {
-                    if (!this.wsPicks[uid]) {
+                    if (this.wsPicks[uid] === undefined) {
                         const hand = (this.wsState.hands || {})[uid] || [];
                         if (hand.length > 0) {
-                            const randCard = hand[Math.floor(Math.random() * hand.length)];
-                            this.hostReceivePick(uid, randCard);
+                            this.wsPicks[uid] = hand[Math.floor(Math.random() * hand.length)];
                         }
                     }
                 });
+                await this.hostStartResolving(activeIds);
             }
 
             scheduleNextResolveStep() {
