@@ -1637,8 +1637,7 @@
                 const inp = document.getElementById('input-custom-char');
                 const raw = (inp?.value || '').trim();
                 if (!raw) return;
-                const names = raw.split(/[,，、;
-]+/).map(s => s.trim().slice(0, 18)).filter(Boolean);
+                const names = raw.split(/[,，、;\n]+/).map(s => s.trim().slice(0, 18)).filter(Boolean);
                 if (names.length === 0) return;
                 sfx.click();
                 inp.value = '';
