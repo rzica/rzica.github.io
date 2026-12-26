@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>無限猜猜我是誰 - Guess Who Unlimited</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at 15% 15%, #1e3a8a 0%, #172554 45%, #090d1f 100%);
+            min-height: 100vh;
+            color: #ffffff;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+        }
+        .btn-3d {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
+        }
+        .btn-3d:hover:not(:disabled) {
+            filter: brightness(1.06);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 rgba(0, 0, 0, 0.32);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+        }
+        .btn-3d:disabled { opacity: 0.6; cursor: not-allowed; }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop { animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+
+        /* 角色翻牌卡樣式 */
+        .char-card {
+            transition: transform 0.16s ease, opacity 0.18s ease, filter 0.18s ease, border-color 0.18s ease;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .char-card:active { transform: scale(0.96); }
+        .char-card.eliminated {
+            opacity: 0.32;
+            filter: grayscale(100%);
+            transform: scale(0.96);
+        }
+        .char-card.eliminated .elim-mark {
+            display: flex !important;
+        }
+        .char-card.guess-target {
+            border-color: #fbbf24 !important;
+            box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55);
+        }
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-amber-400 selection:text-slate-950">
+
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+    <!-- 自訂確認視窗 -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-6 max-w-sm w-full animate-pop text-center">
+            <h3 id="confirm-title" class="text-xl font-black text-white mb-2" data-i18n="confirmTitle">確認操作</h3>
+            <p id="confirm-message" class="text-sm text-sky-200 mb-6 leading-relaxed"></p>
+            <div class="flex gap-3 justify-center">
+                <button id="confirm-cancel-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm transition" data-i18n="cancel">取消</button>
+                <button id="confirm-ok-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 font-black text-sm text-white shadow-lg transition" data-i18n="confirm">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Code 視窗 -->
+    <div id="qr-modal" onclick="if(event.target===this) app.closeQrModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-6 sm:p-7 max-w-sm w-full animate-pop text-center">
+            <span class="inline-block px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs font-bold mb-2" data-i18n="qrModalBadge">📱 掃碼加入</span>
+            <h3 class="text-2xl font-black text-white tracking-[0.15em] mb-1"><span id="qr-modal-room-code">000000</span></h3>
+            <p class="text-xs text-sky-200 mb-4"><span data-i18n="roomPwdLabel">密碼：</span><strong id="qr-modal-room-pwd" class="text-white">-</strong></p>
+            <div class="inline-flex items-center justify-center p-4 rounded-2xl bg-white shadow-2xl mb-4">
+                <div id="qr-modal-canvas" class="w-[220px] h-[220px] flex items-center justify-center"></div>
+            </div>
+            <div class="flex gap-2.5">
+                <button onclick="app.copyRoomInfo()" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm transition" data-i18n="btnCopyInvite">📋 複製邀請</button>
+                <button onclick="app.closeQrModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-white/15 hover:bg-white/25 font-bold text-sm text-white transition" data-i18n="btnClose">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 猜對手角色視窗 -->
+    <div id="guess-modal" onclick="if(event.target===this) app.closeGuessModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-5 sm:p-6 max-w-2xl w-full animate-pop flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg sm:text-xl font-black text-amber-300" data-i18n="guessModalTitle">🎯 選擇你認為的對手角色</h3>
+                <button type="button" onclick="app.closeGuessModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-sm font-black">✕</button>
+            </div>
+            <p class="text-xs text-sky-200 mb-3" data-i18n="guessModalSub">點選以下尚未排除的角色提交最終猜測（猜錯將扣除 1 顆心）</p>
+            <div id="guess-modal-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 overflow-y-auto custom-scroll p-1 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 頂部導覽列 ==================== -->
+    <header class="w-full max-w-6xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2.5 cursor-pointer" onclick="app.confirmLeaveToHome()">
+            <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-400 to-cyan-500 flex items-center justify-center text-lg shadow-lg">🕵️</div>
+            <h1 class="text-base sm:text-xl font-black tracking-tight leading-none bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent" data-i18n="appTitle">無限猜猜我是誰</h1>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="header-room-badge" type="button" onclick="app.copyRoomInfo()" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/50 text-xs font-black text-amber-200 transition">
+                <span>🚪</span>
+                <span data-i18n="headerRoomPrefix">房號</span>
+                <span id="header-room-code" class="tracking-widest text-amber-300">000000</span>
+            </button>
+            <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold">
+                <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <span id="conn-status-text" class="text-sky-100">就緒</span>
+            </div>
+            <button id="btn-lang" onclick="app.toggleLanguage()" class="px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-xs font-black text-amber-200 transition">🌐 EN</button>
+            <button id="btn-mute" onclick="app.toggleMute()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-sm transition">🔊</button>
+        </div>
+    </header>
+
+    <!-- ==================== 主內容 ==================== -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-4 py-3 sm:py-5 flex flex-col items-center justify-center z-10">
+
+        <!-- 畫面 1：首頁 -->
+        <section id="view-home" class="w-full max-w-4xl animate-pop">
+            <div class="text-center mb-5">
+                <h2 class="text-3xl sm:text-4xl font-black tracking-tight drop-shadow-md" data-i18n="heroHeading">無限猜猜我是誰</h2>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <!-- 左欄：玩家設定 -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-5 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base font-black text-amber-300 mb-4 flex items-center gap-2">
+                            <span>🎭</span> <span data-i18n="step1Title">設定角色</span>
+                        </h3>
+                        <div class="flex items-center gap-4 mb-4">
+                            <div id="selected-avatar-preview" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-500/40 to-indigo-500/40 border-2 border-amber-400 flex items-center justify-center text-4xl shadow-lg shrink-0">🦊</div>
+                            <div class="flex-1 min-w-0">
+                                <label for="input-nickname" class="block text-xs font-bold text-sky-200 mb-1" data-i18n="nicknameLabel">暱稱</label>
+                                <input type="text" id="input-nickname" maxlength="12" placeholder="輸入暱稱..." data-i18n-placeholder="nicknamePlaceholder"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/75 border border-white/20 text-white font-bold placeholder-sky-300/40 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm">
+                            </div>
+                        </div>
+                        <div id="avatar-grid" class="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto custom-scroll p-1"></div>
+                    </div>
+                </div>
+
+                <!-- 右欄：創建 / 加入房間 -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-5 flex flex-col">
+                    <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-950/60 mb-5 border border-white/10">
+                        <button id="tab-create" onclick="app.switchHomeTab('create')" class="py-2.5 rounded-xl font-black text-sm transition bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow" data-i18n="tabCreate">✨ 創建房間</button>
+                        <button id="tab-join" onclick="app.switchHomeTab('join')" class="py-2.5 rounded-xl font-black text-sm transition text-sky-200 hover:bg-white/10" data-i18n="tabJoin">🔑 加入房間</button>
+                    </div>
+
+                    <div id="panel-create" class="flex-1 flex flex-col justify-between gap-4">
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label for="input-create-password" class="block text-xs font-bold text-sky-200" data-i18n="createPwdLabel">房間密碼</label>
+                                    <label class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 cursor-pointer select-none">
+                                        <input type="checkbox" id="check-no-password" checked onchange="app.toggleNoPasswordInput()" class="w-4 h-4 rounded accent-amber-400 cursor-pointer">
+                                        <span data-i18n="noPwdCheckLabel">🔓 不設密碼</span>
+                                    </label>
+                                </div>
+                                <input type="text" id="input-create-password" maxlength="16" disabled placeholder="不需密碼，輸入房號即可加入"
+                                    class="w-full px-4 py-3 rounded-xl bg-slate-900/75 border border-white/20 text-white font-bold placeholder-sky-300/50 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-45 disabled:cursor-not-allowed">
+                            </div>
+                        </div>
+                        <button id="btn-create-room" onclick="app.createRoom()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-slate-950 font-black text-base btn-3d" data-i18n="btnCreateRoom">🚀 立即創建房間</button>
+                    </div>
+
+                    <div id="panel-join" class="hidden flex-1 flex flex-col justify-between gap-4">
+                        <div class="space-y-4">
+                            <div id="invite-auto-banner" class="hidden p-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 text-xs font-bold text-emerald-100"></div>
+                            <div>
+                                <label for="input-join-code" class="block text-xs font-bold text-sky-200 mb-1.5" data-i18n="joinCodeLabel">6 位數房號</label>
+                                <input type="text" id="input-join-code" maxlength="6" inputmode="numeric" placeholder="輸入 6 位數房號" data-i18n-placeholder="joinCodePlaceholder"
+                                    class="w-full px-4 py-3 rounded-xl bg-slate-900/75 border border-white/20 text-white font-black tracking-[0.25em] text-center text-xl placeholder:tracking-normal placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                            </div>
+                            <div>
+                                <label for="input-join-password" class="block text-xs font-bold text-sky-200 mb-1.5" data-i18n="joinPwdLabel">房間密碼（無密碼可留空）</label>
+                                <input type="text" id="input-join-password" maxlength="16" placeholder="輸入密碼或留空" data-i18n-placeholder="joinPwdPlaceholder"
+                                    class="w-full px-4 py-3 rounded-xl bg-slate-900/75 border border-white/20 text-white font-bold placeholder-sky-300/50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                            </div>
+                        </div>
+                        <button id="btn-join-room" onclick="app.joinRoom()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 text-slate-950 font-black text-base btn-3d" data-i18n="btnJoinRoom">🎯 進入房間</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 畫面 2：大廳 -->
+        <section id="view-lobby" class="hidden w-full max-w-4xl animate-pop">
+            <div class="glass-card rounded-3xl p-5 sm:p-6">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4 pb-4 border-b border-white/15">
+                    <div class="text-center md:text-left">
+                        <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-1">
+                            <span class="px-2.5 py-0.5 rounded-lg bg-amber-400/20 text-amber-300 text-xs font-bold border border-amber-400/30" data-i18n="roomCodeBadge">房間號碼</span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-400/20 text-emerald-300 text-xs font-bold">👥 <span id="lobby-player-count">1</span> / 2</span>
+                        </div>
+                        <div class="flex items-center justify-center md:justify-start gap-3">
+                            <span id="lobby-room-code" class="text-4xl sm:text-5xl font-black tracking-[0.18em] text-amber-300">000000</span>
+                            <button onclick="app.copyRoomInfo()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold transition" data-i18n="btnCopyInvite">📋 複製邀請</button>
+                        </div>
+                        <p class="text-xs text-sky-200 mt-1"><span data-i18n="roomPwdLabel">密碼：</span><strong id="lobby-room-password" class="text-white">-</strong></p>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="app.openQrModal()" class="flex flex-col items-center p-2 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 transition">
+                            <div class="p-1.5 rounded-xl bg-white shadow-md"><div id="lobby-qr-box" class="w-[72px] h-[72px] flex items-center justify-center"></div></div>
+                            <span class="text-[10px] font-bold text-amber-200 mt-1" data-i18n="qrClickZoom">📱 放大掃碼</span>
+                        </button>
+                        <button onclick="app.confirmLeaveToHome()" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-200 text-xs font-bold transition" data-i18n="btnLeaveRoom">🚪 離開</button>
+                    </div>
+                </div>
+
+                <!-- 房主設定區 -->
+                <div id="host-controls" class="hidden my-5 p-4 rounded-2xl bg-slate-900/60 border border-white/15 space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-xs font-bold text-cyan-300" data-i18n="themeSelectLabel">🎭 選擇人物主題（可單選或多選）</span>
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="app.selectAllThemes(true)" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-amber-200" data-i18n="btnSelectAll">全選</button>
+                                <button type="button" onclick="app.selectAllThemes(false)" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-sky-200" data-i18n="btnClearAll">重設</button>
+                            </div>
+                        </div>
+                        <div id="theme-chips-grid" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                        <div>
+                            <label for="select-board-size" class="block text-xs font-bold text-amber-300 mb-1" data-i18n="boardSizeLabel">🧩 盤面人數</label>
+                            <select id="select-board-size" onchange="app.onConfigChange()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/20 text-xs sm:text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                <option value="16" data-i18n="size_16">16 人（快速局）</option>
+                                <option value="24" selected data-i18n="size_24">24 人（經典標準）</option>
+                                <option value="36" data-i18n="size_36">36 人（終極大盤）</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="select-max-lives" class="block text-xs font-bold text-rose-300 mb-1" data-i18n="maxLivesLabel">❤️ 猜錯機會</label>
+                            <select id="select-max-lives" onchange="app.onConfigChange()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/20 text-xs sm:text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-rose-400">
+                                <option value="1" data-i18n="lives_1">1 次（一擊決勝）</option>
+                                <option value="2" selected data-i18n="lives_2">2 次（標準推薦）</option>
+                                <option value="3" data-i18n="lives_3">3 次（輕鬆娛樂）</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
+                        <button id="btn-add-bot" onclick="app.addBotPlayer()" class="px-4 py-2.5 rounded-xl bg-indigo-600/75 hover:bg-indigo-500 border border-indigo-400/35 text-xs sm:text-sm font-bold transition" data-i18n="btnAddBot">🤖 加入電腦對手</button>
+                        <button id="btn-start-game" onclick="app.startGame()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm sm:text-base btn-3d" data-i18n="btnStartGame">🕵️ 抽取人物並開戰！</button>
+                    </div>
+                </div>
+
+                <!-- 訪客等待橫幅 -->
+                <div id="guest-waiting-banner" class="hidden my-4 p-4 rounded-2xl bg-cyan-950/50 border border-cyan-400/30 text-center space-y-1">
+                    <p class="text-sm font-bold text-cyan-200" data-i18n="guestWaitBanner">⏳ 等待房主抽取人物開始遊戲...</p>
+                    <p id="guest-config-info" class="text-xs font-bold text-amber-300"></p>
+                </div>
+
+                <!-- 玩家列表 -->
+                <div id="lobby-players-grid" class="grid grid-cols-2 gap-3 mt-4"></div>
+            </div>
+        </section>
+
+        <!-- 畫面 3：對戰主畫面 -->
+        <section id="view-game" class="hidden w-full animate-pop">
+            <!-- 頂部：我的秘密角色條 + 狀態 + 最終猜測按鈕 -->
+            <div class="glass-card rounded-2xl p-3 sm:p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="my-secret-img-wrap" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-slate-900 border-2 border-amber-400 shadow-lg shrink-0 flex items-center justify-center relative">
+                        <img id="my-secret-img" alt="Secret" class="w-full h-full object-cover">
+                        <div id="my-secret-mask" class="hidden absolute inset-0 bg-slate-900 flex items-center justify-center text-2xl">🙈</div>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-amber-300" data-i18n="mySecretLabel">🎯 我的秘密角色</span>
+                            <button type="button" onclick="app.toggleSecretMask()" id="btn-toggle-mask" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-sky-200" data-i18n="btnHideSecret">👁️ 隱藏</button>
+                        </div>
+                        <div id="my-secret-name" class="text-lg sm:text-2xl font-black text-white truncate">-</div>
+                        <div id="my-secret-sub" class="text-[11px] text-sky-200/80 truncate"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 ml-auto">
+                    <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-xs font-bold text-sky-100">
+                        <span data-i18n="remainLabel">剩餘</span> <span id="board-remain-count" class="text-amber-300 font-black">24</span> / <span id="board-total-count">24</span>
+                    </div>
+                    <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-xs font-bold text-rose-200">
+                        <span id="my-lives-display">❤️❤️</span>
+                    </div>
+                    <button type="button" onclick="app.resetMyFlips()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-sky-100 transition" data-i18n="btnResetFlips">↩️ 重置</button>
+                    <button type="button" onclick="app.openGuessModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs sm:text-sm btn-3d" data-i18n="btnMakeGuess">🎯 猜對手角色</button>
+                </div>
+            </div>
+
+            <!-- 主戰場：左側角色翻牌板 + 右側線上是非問答面板 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                <!-- 左欄：無限人物翻牌板 -->
+                <div class="lg:col-span-8 glass-card rounded-3xl p-3 sm:p-4">
+                    <div id="board-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-2.5">
+                        <!-- 由 JS 動態填入 16 / 24 / 36 張人物卡 -->
+                    </div>
+                </div>
+
+                <!-- 右欄：線上是非問答面板（面對面時可忽略，線上時即時互動） -->
+                <div class="lg:col-span-4 glass-card rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm sm:text-base font-black text-cyan-300 flex items-center gap-1.5">
+                            <span>💬</span> <span data-i18n="qaPanelTitle">線上是非問答</span>
+                        </h3>
+                        <span id="opponent-status-pill" class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-sky-200">對手：-</span>
+                    </div>
+
+                    <!-- 待我回答的對手問題 -->
+                    <div id="incoming-q-box" class="hidden p-3 rounded-2xl bg-amber-400/20 border border-amber-400/60 space-y-2 animate-pop">
+                        <div class="text-[11px] font-bold text-amber-200" data-i18n="incomingQLabel">📩 對手提問：</div>
+                        <div id="incoming-q-text" class="text-sm sm:text-base font-black text-white"></div>
+                        <div class="grid grid-cols-3 gap-1.5 pt-1">
+                            <button type="button" onclick="app.answerIncomingQ('yes')" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition" data-i18n="btnAnsYes">✅ 是</button>
+                            <button type="button" onclick="app.answerIncomingQ('no')" class="py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs transition" data-i18n="btnAnsNo">❌ 否</button>
+                            <button type="button" onclick="app.answerIncomingQ('unsure')" class="py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition" data-i18n="btnAnsUnsure">🤔 不確定</button>
+                        </div>
+                    </div>
+
+                    <!-- 提問輸入框 -->
+                    <div class="flex gap-2">
+                        <input type="text" id="input-ask-q" maxlength="40" placeholder="輸入是非題（例如：係咪男仔？）" data-i18n-placeholder="askPlaceholder"
+                            class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-900/80 border border-white/20 text-white font-bold placeholder-sky-300/45 focus:outline-none focus:ring-2 focus:ring-cyan-400 text-xs sm:text-sm">
+                        <button type="button" onclick="app.sendQuestion()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-black text-xs sm:text-sm btn-3d shrink-0" data-i18n="btnAsk">發問</button>
+                    </div>
+
+                    <!-- 問答紀錄 -->
+                    <div id="qa-log-list" class="space-y-2 max-h-64 lg:max-h-[420px] overflow-y-auto custom-scroll pr-1">
+                        <!-- 由 JS 動態填入 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 畫面 4：勝負結算 -->
+        <section id="view-result" class="hidden w-full max-w-2xl animate-pop">
+            <div class="glass-card rounded-3xl p-6 sm:p-8 text-center">
+                <div id="res-icon" class="text-6xl mb-2">🏆</div>
+                <h2 id="res-title" class="text-2xl sm:text-4xl font-black text-amber-300 mb-2">勝利！</h2>
+                <p id="res-subtitle" class="text-sm text-sky-200 mb-6"></p>
+
+                <!-- 雙方秘密角色揭曉 -->
+                <div id="res-reveal-grid" class="grid grid-cols-2 gap-4 mb-6"></div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button id="res-host-rematch-btn" onclick="app.startGame()" class="hidden px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm sm:text-base btn-3d" data-i18n="btnRematch">🔄 換新人物再戰一局</button>
+                    <button id="res-host-lobby-btn" onclick="app.returnToLobby()" class="hidden px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 font-bold text-sm transition" data-i18n="btnBackLobby">⚙️ 返回大廳換主題</button>
+                    <span id="res-guest-wait" class="hidden text-sm font-bold text-cyan-300" data-i18n="guestWaitRematch">⏳ 等待房主開下一局...</span>
+                    <button onclick="app.confirmLeaveToHome()" class="px-5 py-3 rounded-2xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-200 text-sm font-bold transition" data-i18n="btnBackHome">🏠 首頁</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 0. 雙語字典
+        // =========================================================================
+        const I18N = {
+            zh: {
+                pageTitle: "無限猜猜我是誰",
+                appTitle: "無限猜猜我是誰",
+                heroHeading: "無限猜猜我是誰",
+                connReady: "就緒",
+                connConnected: "已連線",
+                connCreating: "建立中...",
+                connSearching: "搜尋中...",
+                connOffline: "重連中...",
+                connFailed: "連線失敗",
+                confirmTitle: "確認操作",
+                cancel: "取消",
+                confirm: "確定",
+                step1Title: "設定角色",
+                nicknameLabel: "暱稱",
+                nicknamePlaceholder: "輸入暱稱...",
+                tabCreate: "✨ 創建房間",
+                tabJoin: "🔑 加入房間",
+                createPwdLabel: "房間密碼",
+                noPwdCheckLabel: "🔓 不設密碼",
+                noPwdDisplay: "無密碼",
+                btnCreateRoom: "🚀 立即創建房間",
+                btnCreatingRoom: "⏳ 建立中...",
+                joinCodeLabel: "6 位數房號",
+                joinCodePlaceholder: "輸入 6 位數房號",
+                joinPwdLabel: "房間密碼（無密碼可留空）",
+                joinPwdPlaceholder: "輸入密碼或留空",
+                btnJoinRoom: "🎯 進入房間",
+                btnJoiningRoom: "🔍 進入中...",
+                roomCodeBadge: "房間號碼",
+                headerRoomPrefix: "房號",
+                roomPwdLabel: "密碼：",
+                btnCopyInvite: "📋 複製邀請",
+                btnClose: "關閉",
+                qrModalBadge: "📱 掃碼加入",
+                qrClickZoom: "📱 放大掃碼",
+                btnLeaveRoom: "🚪 離開",
+                themeSelectLabel: "🎭 選擇人物主題（可單選或多選）",
+                btnSelectAll: "全選",
+                btnClearAll: "重設",
+                boardSizeLabel: "🧩 盤面人數",
+                size_16: "16 人（快速局）",
+                size_24: "24 人（經典標準）",
+                size_36: "36 人（終極大盤）",
+                maxLivesLabel: "❤️ 猜錯機會",
+                lives_1: "1 次（一擊決勝）",
+                lives_2: "2 次（標準推薦）",
+                lives_3: "3 次（輕鬆娛樂）",
+                btnAddBot: "🤖 加入電腦對手",
+                btnStartGame: "🕵️ 抽取人物並開戰！",
+                btnFetchingChars: "🌐 正在從網上抽取人物與頭像...",
+                guestWaitBanner: "⏳ 等待房主抽取人物開始遊戲...",
+                tagHost: "👑 房主",
+                tagBot: "🤖 電腦",
+                tagMe: "我",
+                mySecretLabel: "🎯 我的秘密角色",
+                btnHideSecret: "👁️ 隱藏",
+                btnShowSecret: "👁️ 顯示",
+                remainLabel: "剩餘",
+                btnResetFlips: "↩️ 重置",
+                btnMakeGuess: "🎯 猜對手角色",
+                qaPanelTitle: "線上是非問答",
+                incomingQLabel: "📩 對手提問：",
+                btnAnsYes: "✅ 是",
+                btnAnsNo: "❌ 否",
+                btnAnsUnsure: "🤔 不確定",
+                askPlaceholder: "輸入是非題（例如：係咪男仔？）",
+                btnAsk: "發問",
+                qaEmpty: "面對面可直接口頭問答並點擊頭像翻牌；線上可在此輸入是非題！",
+                guessModalTitle: "🎯 選擇你認為的對手角色",
+                guessModalSub: "點選以下尚未排除的角色提交最終猜測（猜錯將扣除 1 顆心）",
+                btnRematch: "🔄 換新人物再戰一局",
+                btnBackLobby: "⚙️ 返回大廳換主題",
+                guestWaitRematch: "⏳ 等待房主開下一局...",
+                btnBackHome: "🏠 首頁",
+                leaveTitle: "離開房間",
+                leaveMsgHost: "你是房主，離開後房間將會關閉，確定返回首頁？",
+                leaveMsgGuest: "確定離開目前房間？",
+                ansYesBadge: "✅ 是",
+                ansNoBadge: "❌ 否",
+                ansUnsureBadge: "🤔 不確定",
+                ansPendingBadge: "⏳ 等待回答..."
+            },
+            en: {
+                pageTitle: "Guess Who Unlimited",
+                appTitle: "Guess Who Unlimited",
+                heroHeading: "Guess Who Unlimited",
+                connReady: "Ready",
+                connConnected: "Connected",
+                connCreating: "Creating...",
+                connSearching: "Searching...",
+                connOffline: "Reconnecting...",
+                connFailed: "Failed",
+                confirmTitle: "Confirm",
+                cancel: "Cancel",
+                confirm: "OK",
+                step1Title: "Your Profile",
+                nicknameLabel: "Nickname",
+                nicknamePlaceholder: "Enter nickname...",
+                tabCreate: "✨ Create Room",
+                tabJoin: "🔑 Join Room",
+                createPwdLabel: "Password",
+                noPwdCheckLabel: "🔓 No Password",
+                noPwdDisplay: "None",
+                btnCreateRoom: "🚀 Create Room",
+                btnCreatingRoom: "⏳ Creating...",
+                joinCodeLabel: "6-Digit Code",
+                joinCodePlaceholder: "Enter 6-digit code",
+                joinPwdLabel: "Password (blank if none)",
+                joinPwdPlaceholder: "Password or blank",
+                btnJoinRoom: "🎯 Join Room",
+                btnJoiningRoom: "🔍 Joining...",
+                roomCodeBadge: "Room Code",
+                headerRoomPrefix: "Room",
+                roomPwdLabel: "Pwd: ",
+                btnCopyInvite: "📋 Copy Invite",
+                btnClose: "Close",
+                qrModalBadge: "📱 Scan to Join",
+                qrClickZoom: "📱 Enlarge QR",
+                btnLeaveRoom: "🚪 Leave",
+                themeSelectLabel: "🎭 Character Themes (Single or Multi-select)",
+                btnSelectAll: "All",
+                btnClearAll: "Reset",
+                boardSizeLabel: "🧩 Board Size",
+                size_16: "16 Cards (Quick)",
+                size_24: "24 Cards (Classic)",
+                size_36: "36 Cards (Mega)",
+                maxLivesLabel: "❤️ Lives",
+                lives_1: "1 Life (Sudden Death)",
+                lives_2: "2 Lives (Standard)",
+                lives_3: "3 Lives (Casual)",
+                btnAddBot: "🤖 Add AI Opponent",
+                btnStartGame: "🕵️ Draw Characters & Start!",
+                btnFetchingChars: "🌐 Fetching portraits online...",
+                guestWaitBanner: "⏳ Waiting for host to start...",
+                tagHost: "👑 Host",
+                tagBot: "🤖 AI",
+                tagMe: "You",
+                mySecretLabel: "🎯 My Secret Character",
+                btnHideSecret: "👁️ Hide",
+                btnShowSecret: "👁️ Show",
+                remainLabel: "Left",
+                btnResetFlips: "↩️ Reset",
+                btnMakeGuess: "🎯 Guess Opponent",
+                qaPanelTitle: "Yes / No Q&A",
+                incomingQLabel: "📩 Opponent asks:",
+                btnAnsYes: "✅ Yes",
+                btnAnsNo: "❌ No",
+                btnAnsUnsure: "🤔 Unsure",
+                askPlaceholder: "Ask a Yes/No question...",
+                btnAsk: "Ask",
+                qaEmpty: "Tap cards to eliminate! Play face-to-face or ask Yes/No questions here.",
+                guessModalTitle: "🎯 Guess Opponent's Character",
+                guessModalSub: "Tap a remaining character below to make your guess (wrong guess costs 1 heart)",
+                btnRematch: "🔄 New Characters Rematch",
+                btnBackLobby: "⚙️ Back to Lobby",
+                guestWaitRematch: "⏳ Waiting for host...",
+                btnBackHome: "🏠 Home",
+                leaveTitle: "Leave Room",
+                leaveMsgHost: "You are the host. Leaving closes the room. Continue?",
+                leaveMsgGuest: "Leave the current room?",
+                ansYesBadge: "✅ Yes",
+                ansNoBadge: "❌ No",
+                ansUnsureBadge: "🤔 Unsure",
+                ansPendingBadge: "⏳ Pending..."
+            }
+        };
+
+        // =========================================================================
+        // 1. 基礎常數與 6 大主題精選名單（搭配維基百科 & AniList 即時抓圖）
+        // =========================================================================
+        const AVATARS = ["🦊","🐼","🦁","🐸","🐱","🐶","🦄","🐉","🦉","🐧","🐙","🦋","🤖","👽","👻","🧙","🥷","🦸","👩‍🚀","🦖","🦈","🦩","🐝","👑"];
+        const MQTT_BROKERS = [
+            { name: "Node 1", url: "wss://broker.emqx.io:8084/mqtt" },
+            { name: "Node 2", url: "wss://broker.hivemq.com:8884/mqtt" },
+            { name: "Node 3", url: "wss://test.mosquitto.org:8081" }
+        ];
+        const TOPIC_PREFIX = "gwu26/v1";
+
+        const THEMES = [
+            { id: "anime", zh: "✨ 動漫人物", en: "✨ Anime" },
+            { id: "movies", zh: "🎬 電影角色", en: "🎬 Movies" },
+            { id: "hk_stars", zh: "🇭🇰 香港名人", en: "🇭🇰 HK Stars" },
+            { id: "global_stars", zh: "🌟 國際巨星", en: "🌟 Global Stars" },
+            { id: "cartoons", zh: "🧸 卡通角色", en: "🧸 Cartoons" },
+            { id: "jobs", zh: "👩‍⚕️ 職業人物", en: "👩‍⚕️ Professions" }
+        ];
+
+        // 格式：[中文名, 英文名, 英文維基條目名(用於極速抓取清晰頭像), 備用Emoji, 標籤(供AI答題)]
+        const THEME_POOLS = {
+            movies: [
+                ["鐵甲奇俠", "Iron Man", "Iron Man", "🦾", "男,英雄,Marvel"],
+                ["蜘蛛俠", "Spider-Man", "Spider-Man", "🕷️", "男,英雄,Marvel"],
+                ["美國隊長", "Captain America", "Captain America", "🛡️", "男,英雄,Marvel"],
+                ["雷神索爾", "Thor", "Thor (Marvel Comics)", "⚡", "男,英雄,Marvel"],
+                ["變形俠醫", "Hulk", "Hulk", "💚", "男,英雄,Marvel"],
+                ["黑寡婦", "Black Widow", "Black Widow (Natasha Romanova)", "🕸️", "女,英雄,Marvel"],
+                ["奇異博士", "Doctor Strange", "Doctor Strange", "🔮", "男,英雄,Marvel"],
+                ["蝙蝠俠", "Batman", "Batman", "🦇", "男,英雄,DC"],
+                ["超人", "Superman", "Superman", "🦸", "男,英雄,DC"],
+                ["神奇女俠", "Wonder Woman", "Wonder Woman", "⚔️", "女,英雄,DC"],
+                ["小丑", "Joker", "Joker (character)", "🃏", "男,反派,DC"],
+                ["哈利波特", "Harry Potter", "Harry Potter (character)", "⚡", "男,魔法,眼鏡"],
+                ["妙麗", "Hermione Granger", "Hermione Granger", "📚", "女,魔法"],
+                ["佛地魔", "Voldemort", "Lord Voldemort", "🐍", "男,反派,光頭"],
+                ["黑武士", "Darth Vader", "Darth Vader", "⚫", "男,反派,星戰"],
+                ["尤達大師", "Yoda", "Yoda", "🟢", "男,星戰,綠色"],
+                ["積克船長", "Jack Sparrow", "Jack Sparrow", "🏴‍☠️", "男,海盜"],
+                ["甘道夫", "Gandalf", "Gandalf", "🧙", "男,魔法,鬍鬚"],
+                ["咕嚕", "Gollum", "Gollum", "💍", "男,魔戒"],
+                ["占士邦", "James Bond", "James Bond", "🕶️", "男,特務"],
+                ["終結者", "Terminator", "Terminator (character)", "🤖", "男,機械人"],
+                ["哥斯拉", "Godzilla", "Godzilla", "🦖", "怪獸,日本"],
+                ["金剛", "King Kong", "King Kong", "🦍", "怪獸"],
+                ["ET外星人", "E.T.", "E.T. the Extra-Terrestrial", "👽", "外星人"],
+                ["死侍", "Deadpool", "Deadpool", "⚔️", "男,英雄,Marvel"],
+                ["狼人", "Wolverine", "Wolverine (character)", "🐺", "男,英雄,Marvel"],
+                ["薩諾斯", "Thanos", "Thanos", "🧤", "男,反派,Marvel"],
+                ["小丑女", "Harley Quinn", "Harley Quinn", "🔨", "女,反派,DC"],
+                ["福爾摩斯", "Sherlock Holmes", "Sherlock Holmes", "🔍", "男,偵探"],
+                ["印第安納瓊斯", "Indiana Jones", "Indiana Jones", "🤠", "男,探險"]
+            ],
+            hk_stars: [
+                ["李小龍", "Bruce Lee", "Bruce Lee", "🥋", "男,功夫,演員"],
+                ["成龍", "Jackie Chan", "Jackie Chan", "🎬", "男,功夫,演員"],
+                ["周星馳", "Stephen Chow", "Stephen Chow", "😂", "男,喜劇,演員"],
+                ["周潤發", "Chow Yun-fat", "Chow Yun-fat", "🕶️", "男,演員"],
+                ["劉德華", "Andy Lau", "Andy Lau", "🎤", "男,歌手,演員"],
+                ["張學友", "Jacky Cheung", "Jacky Cheung", "🎵", "男,歌手"],
+                ["郭富城", "Aaron Kwok", "Aaron Kwok", "💃", "男,歌手,演員"],
+                ["黎明", "Leon Lai", "Leon Lai", "🌟", "男,歌手,演員"],
+                ["張國榮", "Leslie Cheung", "Leslie Cheung", "🌹", "男,歌手,演員"],
+                ["梅艷芳", "Anita Mui", "Anita Mui", "👑", "女,歌手,演員"],
+                ["陳奕迅", "Eason Chan", "Eason Chan", "🎧", "男,歌手"],
+                ["張敬軒", "Hins Cheung", "Hins Cheung", "🎹", "男,歌手"],
+                ["容祖兒", "Joey Yung", "Joey Yung", "🎤", "女,歌手"],
+                ["謝霆鋒", "Nicholas Tse", "Nicholas Tse", "🎸", "男,歌手,演員"],
+                ["古天樂", "Louis Koo", "Louis Koo", "🎬", "男,演員"],
+                ["梁朝偉", "Tony Leung", "Tony Leung Chiu-wai", "🏆", "男,演員"],
+                ["甄子丹", "Donnie Yen", "Donnie Yen", "🥊", "男,功夫,演員"],
+                ["黃家駒", "Wong Ka Kui", "Wong Ka Kui", "🎸", "男,歌手,樂隊"],
+                ["林子祥", "George Lam", "George Lam", "🥸", "男,歌手,鬍鬚"],
+                ["譚詠麟", "Alan Tam", "Alan Tam", "🎤", "男,歌手"],
+                ["鄭秀文", "Sammi Cheng", "Sammi Cheng", "💃", "女,歌手,演員"],
+                ["王菲", "Faye Wong", "Faye Wong", "🎶", "女,歌手"],
+                ["鄧紫棋", "G.E.M.", "G.E.M.", "🎤", "女,歌手"],
+                ["姜濤", "Keung To", "Keung To", "🌟", "男,歌手,男團"],
+                ["張家朗", "Cheung Ka Long", "Cheung Ka Long", "🤺", "男,運動員,劍擊"],
+                ["何詩蓓", "Siobhan Haughey", "Siobhan Haughey", "🏊", "女,運動員,游泳"],
+                ["江旻憓", "Vivian Kong", "Vivian Kong", "🤺", "女,運動員,劍擊"],
+                ["李嘉誠", "Li Ka-shing", "Li Ka-shing", "💼", "男,商人,眼鏡"],
+                ["沈殿霞", "Lydia Shum", "Lydia Shum", "👓", "女,主持,眼鏡"],
+                ["曾志偉", "Eric Tsang", "Eric Tsang", "🎙️", "男,演員,主持"]
+            ],
+            global_stars: [
+                ["美斯", "Lionel Messi", "Lionel Messi", "⚽", "男,運動員,足球"],
+                ["C朗拿度", "Cristiano Ronaldo", "Cristiano Ronaldo", "⚽", "男,運動員,足球"],
+                ["米高佐敦", "Michael Jordan", "Michael Jordan", "🏀", "男,運動員,籃球,光頭"],
+                ["高比拜仁", "Kobe Bryant", "Kobe Bryant", "🏀", "男,運動員,籃球"],
+                ["勒邦占士", "LeBron James", "LeBron James", "🏀", "男,運動員,籃球"],
+                ["大谷翔平", "Shohei Ohtani", "Shohei Ohtani", "⚾", "男,運動員,日本"],
+                ["泰勒絲", "Taylor Swift", "Taylor Swift", "🎸", "女,歌手,美國"],
+                ["米高積遜", "Michael Jackson", "Michael Jackson", "🕺", "男,歌手,美國"],
+                ["碧昂絲", "Beyoncé", "Beyoncé", "👑", "女,歌手,美國"],
+                ["女神卡卡", "Lady Gaga", "Lady Gaga", "🎤", "女,歌手,美國"],
+                ["周杰倫", "Jay Chou", "Jay Chou", "🎹", "男,歌手,台灣"],
+                ["愛因斯坦", "Albert Einstein", "Albert Einstein", "🧠", "男,科學家,鬍鬚"],
+                ["牛頓", "Isaac Newton", "Isaac Newton", "🍎", "男,科學家"],
+                ["達文西", "Leonardo da Vinci", "Leonardo da Vinci", "🎨", "男,畫家,鬍鬚"],
+                ["畢卡索", "Pablo Picasso", "Pablo Picasso", "🖼️", "男,畫家,光頭"],
+                ["梵谷", "Vincent van Gogh", "Vincent van Gogh", "🌻", "男,畫家,鬍鬚"],
+                ["貝多芬", "Beethoven", "Ludwig van Beethoven", "🎼", "男,音樂家"],
+                ["莫札特", "Mozart", "Wolfgang Amadeus Mozart", "🎻", "男,音樂家"],
+                ["喬布斯", "Steve Jobs", "Steve Jobs", "📱", "男,商人,眼鏡"],
+                ["馬斯克", "Elon Musk", "Elon Musk", "🚀", "男,商人"],
+                ["比爾蓋茨", "Bill Gates", "Bill Gates", "💻", "男,商人,眼鏡"],
+                ["卓別林", "Charlie Chaplin", "Charlie Chaplin", "🎩", "男,演員,鬍鬚"],
+                ["瑪麗蓮夢露", "Marilyn Monroe", "Marilyn Monroe", "💋", "女,演員"],
+                ["湯告魯斯", "Tom Cruise", "Tom Cruise", "✈️", "男,演員"],
+                ["里安納度", "Leonardo DiCaprio", "Leonardo DiCaprio", "🚢", "男,演員"],
+                ["宮崎駿", "Hayao Miyazaki", "Hayao Miyazaki", "✏️", "男,動畫,日本,眼鏡,鬍鬚"],
+                ["保特", "Usain Bolt", "Usain Bolt", "🏃", "男,運動員"],
+                ["夏蘭特", "Erling Haaland", "Erling Haaland", "⚽", "男,運動員,足球"],
+                ["麥巴比", "Kylian Mbappé", "Kylian Mbappé", "⚽", "男,運動員,足球"],
+                ["英女皇", "Queen Elizabeth II", "Elizabeth II", "👑", "女,皇室,英國"]
+            ],
+            cartoons: [
+                ["米奇老鼠", "Mickey Mouse", "Mickey Mouse", "🐭", "男,迪士尼,動物"],
+                ["米妮老鼠", "Minnie Mouse", "Minnie Mouse", "🎀", "女,迪士尼,動物"],
+                ["唐老鴨", "Donald Duck", "Donald Duck", "🦆", "男,迪士尼,動物"],
+                ["小熊維尼", "Winnie the Pooh", "Winnie the Pooh", "🍯", "男,迪士尼,動物"],
+                ["史迪仔", "Stitch", "Stitch (Disney)", "💙", "男,迪士尼,外星人"],
+                ["艾莎女王", "Elsa", "Elsa (Frozen)", "❄️", "女,迪士尼,公主"],
+                ["安娜公主", "Anna", "Anna (Frozen)", "🌸", "女,迪士尼,公主"],
+                ["雪寶", "Olaf", "Olaf (Frozen)", "⛄", "男,迪士尼,雪人"],
+                ["胡迪警長", "Woody", "Sheriff Woody", "🤠", "男,彼思,玩具"],
+                ["巴斯光年", "Buzz Lightyear", "Buzz Lightyear", "🚀", "男,彼思,玩具"],
+                ["閃電麥坤", "Lightning McQueen", "Lightning McQueen", "🏎️", "男,彼思,車"],
+                ["海綿寶寶", "SpongeBob", "SpongeBob SquarePants (character)", "🧽", "男,黃色"],
+                ["派大星", "Patrick Star", "Patrick Star", "⭐", "男,粉紅"],
+                ["迷你兵團", "Minions", "Minions (Despicable Me)", "🍌", "黃色,眼鏡"],
+                ["史力加", "Shrek", "Shrek (character)", "🟢", "男,綠色,怪物"],
+                ["功夫熊貓", "Po", "Po (Kung Fu Panda)", "🐼", "男,動物,功夫"],
+                ["Hello Kitty", "Hello Kitty", "Hello Kitty", "🐱", "女,貓,日本"],
+                ["玉桂狗", "Cinnamoroll", "Cinnamoroll", "🐶", "男,狗,白色"],
+                ["布甸狗", "Pompompurin", "Pompompurin", "🍮", "男,狗,黃色"],
+                ["史努比", "Snoopy", "Snoopy", "🐕", "男,狗,白色"],
+                ["加菲貓", "Garfield", "Garfield (character)", "🐈", "男,貓,橙色"],
+                ["湯姆貓", "Tom Cat", "Tom Cat", "🐱", "男,貓"],
+                ["傑利鼠", "Jerry Mouse", "Jerry Mouse", "🐭", "男,鼠"],
+                ["瑪利歐", "Mario", "Mario", "🍄", "男,遊戲,鬍鬚,紅帽"],
+                ["路易吉", "Luigi", "Luigi", "💚", "男,遊戲,鬍鬚,綠帽"],
+                ["星之卡比", "Kirby", "Kirby (character)", "🩷", "粉紅,遊戲"],
+                ["音速小子", "Sonic", "Sonic the Hedgehog (character)", "💨", "男,遊戲,藍色"],
+                ["皮卡丘", "Pikachu", "Pikachu", "⚡", "黃色,寶可夢"],
+                ["多啦A夢", "Doraemon", "Doraemon (character)", "🔔", "男,藍色,機械貓"],
+                ["麥兜", "McDull", "McDull", "🐷", "男,豬,香港"]
+            ],
+            anime_fallback: [
+                ["鳴人", "Naruto Uzumaki", "Naruto Uzumaki", "🍥", "男,忍者,黃髮"],
+                ["路飛", "Monkey D. Luffy", "Monkey D. Luffy", "👒", "男,海盜,草帽"],
+                ["孫悟空", "Goku", "Goku", "🐉", "男,賽亞人"],
+                ["炭治郎", "Tanjiro Kamado", "Tanjiro Kamado", "🌊", "男,鬼滅,劍"],
+                ["禰豆子", "Nezuko Kamado", "Nezuko Kamado", "🎋", "女,鬼滅"],
+                ["柯南", "Conan Edogawa", "Jimmy Kudo", "🔍", "男,偵探,眼鏡"],
+                ["龍貓", "Totoro", "My Neighbor Totoro", "🌿", "動物,吉卜力"],
+                ["初音未來", "Hatsune Miku", "Hatsune Miku", "🎤", "女,歌手,藍髮"],
+                ["蠟筆小新", "Shinnosuke Nohara", "Shinnosuke Nohara", "🖍️", "男,小孩"],
+                ["櫻桃小丸子", "Maruko", "Chibi Maruko-chan", "👧", "女,小孩"],
+                ["五條悟", "Satoru Gojo", "Satoru Gojo", "🕶️", "男,咒術,白髮"],
+                ["安妮亞", "Anya Forger", "Anya Forger", "🥜", "女,小孩,粉紅髮"],
+                ["埼玉", "Saitama", "Saitama (One-Punch Man)", "👊", "男,英雄,光頭"],
+                ["高達", "Gundam", "RX-78-2 Gundam", "🤖", "機械人"],
+                ["美少女戰士", "Sailor Moon", "Sailor Moon (character)", "🌙", "女,魔法"],
+                ["愛德華", "Edward Elric", "Edward Elric", "⚙️", "男,鍊金術"]
+            ],
+            jobs: [
+                ["醫生", "Doctor", "Physician", "🩺", "醫療"],
+                ["護士", "Nurse", "Nursing", "💉", "醫療"],
+                ["消防員", "Firefighter", "Firefighter", "🚒", "救援"],
+                ["警察", "Police Officer", "Police officer", "👮", "執法"],
+                ["廚師", "Chef", "Chef", "👨‍🍳", "飲食"],
+                ["太空人", "Astronaut", "Astronaut", "👩‍🚀", "太空"],
+                ["機師", "Pilot", "Aircraft pilot", "✈️", "交通"],
+                ["老師", "Teacher", "Teacher", "👩‍🏫", "教育"],
+                ["律師", "Lawyer", "Lawyer", "⚖️", "法律"],
+                ["法官", "Judge", "Judge", "🔨", "法律"],
+                ["科學家", "Scientist", "Scientist", "🔬", "科學"],
+                ["畫家", "Painter", "Painter", "🎨", "藝術"],
+                ["魔術師", "Magician", "Magic (illusion)", "🎩", "表演"],
+                ["小丑", "Clown", "Clown", "🤡", "表演"],
+                ["偵探", "Detective", "Detective", "🕵️", "調查"],
+                ["農夫", "Farmer", "Farmer", "🌾", "農業"],
+                ["漁夫", "Fisherman", "Fisherman", "🎣", "漁業"],
+                ["建築工人", "Builder", "Construction worker", "👷", "建築"],
+                ["髮型師", "Hairdresser", "Hairdresser", "✂️", "服務"],
+                ["攝影師", "Photographer", "Photographer", "📷", "藝術"],
+                ["牙醫", "Dentist", "Dentist", "🦷", "醫療"],
+                ["獸醫", "Veterinarian", "Veterinarian", "🐾", "醫療"],
+                ["忍者", "Ninja", "Ninja", "🥷", "歷史"],
+                ["武士", "Samurai", "Samurai", "⚔️", "歷史"],
+                ["海盜", "Pirate", "Pirate", "🏴‍☠️", "歷史"],
+                ["騎士", "Knight", "Knight", "🛡️", "歷史"],
+                ["牛仔", "Cowboy", "Cowboy", "🤠", "歷史"],
+                ["芭蕾舞者", "Ballerina", "Ballet dancer", "🩰", "表演"],
+                ["拳擊手", "Boxer", "Boxing", "🥊", "運動"],
+                ["太空機械人", "Robot", "Robot", "🤖", "科技"]
+            ]
+        };
+
+        // =========================================================================
+        // 2. Web Audio 合成音效
+        // =========================================================================
+        class SoundFX {
+            constructor() { this.ctx = null; this.muted = false; }
+            ensureCtx() {
+                if (this.muted) return null;
+                try {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) this.ctx = new AC();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+                    return this.ctx;
+                } catch (e) { return null; }
+            }
+            tone(freq, dur = 0.1, type = 'sine', vol = 0.12, delay = 0) {
+                const ctx = this.ensureCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime + delay;
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    g.gain.setValueAtTime(vol, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    osc.connect(g); g.connect(ctx.destination);
+                    osc.start(now); osc.stop(now + dur);
+                } catch (e) {}
+            }
+            click() { this.tone(600, 0.05, 'triangle', 0.09); }
+            flip() { this.tone(420, 0.05, 'sine', 0.08); }
+            join() { this.tone(523, 0.08, 'sine', 0.1, 0); this.tone(784, 0.12, 'sine', 0.1, 0.07); }
+            win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.13, i * 0.1)); }
+            wrong() { this.tone(240, 0.16, 'sawtooth', 0.09, 0); this.tone(180, 0.24, 'sawtooth', 0.09, 0.14); }
+        }
+        const sfx = new SoundFX();
+
+        // =========================================================================
+        // 3. 主應用：無限猜猜我是誰
+        // =========================================================================
+        class GuessWhoApp {
+            constructor() {
+                this.lang = 'zh';
+                this.userId = '';
+                this.selectedAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+                this.userPickedAvatar = false;
+                this.isHost = false;
+                this.roomCode = null;
+                this.roomData = null;
+
+                this.mqttClient = null;
+                this.wsState = null;
+                this.wsPlayers = {};
+                this.wsQA = [];
+                this.lastPingReplyAt = 0;
+
+                this.myEliminated = new Set();
+                this.secretHidden = false;
+                this.lastStageKey = '';
+                this.lastQrUrl = '';
+                this.pendingInviteCode = '';
+                this.confettiAnimId = null;
+
+                this.initSession();
+                this.initUI();
+            }
+
+            t(key) {
+                const d = I18N[this.lang] || I18N.zh;
+                return d[key] !== undefined ? d[key] : (I18N.zh[key] || key);
+            }
+
+            toggleLanguage() {
+                sfx.click();
+                this.lang = this.lang === 'zh' ? 'en' : 'zh';
+                try { localStorage.setItem('gwu_lang', this.lang); } catch (e) {}
+                this.applyLanguage();
+            }
+
+            applyLanguage() {
+                document.documentElement.lang = this.lang === 'en' ? 'en' : 'zh-Hant';
+                document.title = this.t('pageTitle');
+                const btn = document.getElementById('btn-lang');
+                if (btn) btn.textContent = this.lang === 'zh' ? '🌐 EN' : '🌐 中';
+
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const v = this.t(el.getAttribute('data-i18n'));
+                    if (typeof v === 'string') el.textContent = v;
+                });
+                document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                    const v = this.t(el.getAttribute('data-i18n-placeholder'));
+                    if (typeof v === 'string') el.setAttribute('placeholder', v);
+                });
+                this.toggleNoPasswordInput(true);
+                this.setConnStatus(this.roomCode ? this.t('connConnected') : this.t('connReady'), 'emerald');
+                if (this.roomData) this.renderRoomState(this.roomData, true);
+            }
+
+            initSession() {
+                try {
+                    let uid = localStorage.getItem('gwu_uid') || sessionStorage.getItem('gwu_uid');
+                    if (!uid) uid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+                    localStorage.setItem('gwu_uid', uid);
+                    sessionStorage.setItem('gwu_uid', uid);
+                    this.userId = uid;
+                    const savedLang = localStorage.getItem('gwu_lang');
+                    if (savedLang === 'en' || savedLang === 'zh') this.lang = savedLang;
+                    const savedName = localStorage.getItem('gwu_nickname');
+                    if (savedName) document.getElementById('input-nickname').value = savedName;
+                } catch (e) {
+                    this.userId = 'u_' + Math.random().toString(36).slice(2, 12);
+                }
+            }
+
+            initUI() {
+                this.renderAvatarGrid();
+                this.applyLanguage();
+
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const r = (params.get('room') || '').replace(/\D/g, '').slice(0, 6);
+                    const p = params.get('pwd') || '';
+                    if (r.length === 6) {
+                        this.pendingInviteCode = r;
+                        document.getElementById('input-join-code').value = r;
+                        document.getElementById('input-join-password').value = p;
+                        this.switchHomeTab('join');
+                        const savedName = (document.getElementById('input-nickname')?.value || '').trim();
+                        if (savedName) {
+                            setTimeout(() => { if (!this.roomCode) this.joinRoom(); }, 350);
+                        } else {
+                            const b = document.getElementById('invite-auto-banner');
+                            if (b) {
+                                b.textContent = this.lang === 'en' ? `🔗 Room ${r} ready! Enter nickname to join.` : `🔗 已鎖定房間 ${r}！輸入暱稱後即可加入。`;
+                                b.classList.remove('hidden');
+                            }
+                        }
+                    }
+                } catch (e) {}
+
+                document.getElementById('input-nickname')?.addEventListener('keydown', e => {
+                    if (e.key === 'Enter' && this.pendingInviteCode && !this.roomCode) this.joinRoom();
+                });
+                document.getElementById('input-join-password')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.joinRoom(); });
+                document.getElementById('input-create-password')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.createRoom(); });
+                document.getElementById('input-ask-q')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.sendQuestion(); });
+
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden && this.isHost && this.roomCode && this.wsState && this.mqttClient?.connected) {
+                        this.republishHostPresence();
+                    }
+                });
+                window.addEventListener('beforeunload', () => this.gracefulDisconnect());
+            }
+
+            // ==================== 通用 UI ====================
+            escapeHtml(str) {
+                return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+            }
+            showView(id) {
+                ['view-home','view-lobby','view-game','view-result'].forEach(v => {
+                    const el = document.getElementById(v);
+                    if (el) el.classList.toggle('hidden', v !== id);
+                });
+                if (id !== 'view-result') this.stopConfetti();
+            }
+            updateHeaderRoomBadge(code) {
+                const b = document.getElementById('header-room-badge');
+                const c = document.getElementById('header-room-code');
+                if (!b || !c) return;
+                if (code) { c.textContent = code; b.classList.remove('hidden'); b.classList.add('flex'); }
+                else { b.classList.add('hidden'); b.classList.remove('flex'); }
+            }
+            setConnStatus(text, color = 'emerald') {
+                const dot = document.getElementById('conn-dot');
+                const lbl = document.getElementById('conn-status-text');
+                if (lbl) lbl.textContent = text;
+                const map = { emerald: 'bg-emerald-400 shadow-[0_0_8px_#34d399]', amber: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]', rose: 'bg-rose-500 shadow-[0_0_8px_#f43f5e]' };
+                if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${map[color] || map.emerald}`;
+            }
+            showToast(msg, type = 'info') {
+                const box = document.getElementById('toast-container');
+                if (!box) return;
+                const styles = {
+                    info: 'bg-slate-900/95 border-cyan-400/50 text-cyan-100',
+                    success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
+                    warning: 'bg-amber-950/95 border-amber-400/60 text-amber-100',
+                    error: 'bg-rose-950/95 border-rose-400/60 text-rose-100'
+                };
+                const el = document.createElement('div');
+                el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-2xl text-xs sm:text-sm font-bold animate-pop ${styles[type] || styles.info}`;
+                el.textContent = msg;
+                box.appendChild(el);
+                setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+            }
+            showConfirm(title, message, onOk) {
+                const m = document.getElementById('confirm-modal');
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                const ok = document.getElementById('confirm-ok-btn');
+                const cancel = document.getElementById('confirm-cancel-btn');
+                const close = () => { m.classList.add('hidden'); ok.onclick = null; cancel.onclick = null; };
+                cancel.onclick = () => { sfx.click(); close(); };
+                ok.onclick = () => { sfx.click(); close(); if (onOk) onOk(); };
+                m.classList.remove('hidden');
+            }
+            toggleMute() {
+                sfx.muted = !sfx.muted;
+                document.getElementById('btn-mute').textContent = sfx.muted ? '🔇' : '🔊';
+                if (!sfx.muted) sfx.click();
+            }
+            renderAvatarGrid() {
+                const grid = document.getElementById('avatar-grid');
+                const prev = document.getElementById('selected-avatar-preview');
+                if (prev) prev.textContent = this.selectedAvatar;
+                if (!grid) return;
+                grid.innerHTML = '';
+                AVATARS.forEach(em => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `h-10 rounded-xl text-xl flex items-center justify-center transition ${em === this.selectedAvatar ? 'bg-amber-400/30 border-2 border-amber-400 scale-105' : 'bg-white/5 hover:bg-white/15 border border-white/10'}`;
+                    btn.textContent = em;
+                    btn.onclick = () => { sfx.click(); this.selectedAvatar = em; this.userPickedAvatar = true; this.renderAvatarGrid(); };
+                    grid.appendChild(btn);
+                });
+            }
+            switchHomeTab(tab) {
+                sfx.click();
+                const tc = document.getElementById('tab-create'), tj = document.getElementById('tab-join');
+                const pc = document.getElementById('panel-create'), pj = document.getElementById('panel-join');
+                if (tab === 'create') {
+                    tc.className = "py-2.5 rounded-xl font-black text-sm transition bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow";
+                    tj.className = "py-2.5 rounded-xl font-black text-sm transition text-sky-200 hover:bg-white/10";
+                    pc.classList.remove('hidden'); pj.classList.add('hidden');
+                } else {
+                    tj.className = "py-2.5 rounded-xl font-black text-sm transition bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 shadow";
+                    tc.className = "py-2.5 rounded-xl font-black text-sm transition text-sky-200 hover:bg-white/10";
+                    pj.classList.remove('hidden'); pc.classList.add('hidden');
+                }
+            }
+            toggleNoPasswordInput(silent = false) {
+                if (!silent) sfx.click();
+                const chk = document.getElementById('check-no-password');
+                const inp = document.getElementById('input-create-password');
+                if (!chk || !inp) return;
+                if (chk.checked) {
+                    inp.value = ''; inp.disabled = true;
+                    inp.placeholder = this.lang === 'en' ? 'Open room (no password)' : '不需密碼，輸入房號即可加入';
+                } else {
+                    inp.disabled = false;
+                    inp.placeholder = this.lang === 'en' ? 'Set password...' : '設定密碼...';
+                }
+            }
+            getValidatedNickname() {
+                const el = document.getElementById('input-nickname');
+                const name = (el?.value || '').trim();
+                if (!name) {
+                    this.showToast(this.lang === 'en' ? "Please enter your nickname!" : "請先輸入暱稱！", "warning");
+                    el?.focus();
+                    return null;
+                }
+                try { localStorage.setItem('gwu_nickname', name); } catch (e) {}
+                return name;
+            }
+            getInviteUrl() {
+                if (!this.roomCode || !this.roomData) return window.location.href;
+                try {
+                    const u = new URL(window.location.href);
+                    u.searchParams.set('room', this.roomCode);
+                    if (this.roomData.password) u.searchParams.set('pwd', this.roomData.password);
+                    else u.searchParams.delete('pwd');
+                    return u.toString();
+                } catch (e) { return window.location.href; }
+            }
+            renderQrInto(container, text, size) {
+                if (!container) return;
+                container.innerHTML = '';
+                if (typeof QRCode !== 'undefined') {
+                    try { new QRCode(container, { text, width: size, height: size, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); return; } catch (e) {}
+                }
+                const img = document.createElement('img');
+                img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=4&data=${encodeURIComponent(text)}`;
+                img.width = size; img.height = size;
+                container.appendChild(img);
+            }
+            openQrModal() {
+                if (!this.roomCode || !this.roomData) return;
+                sfx.click();
+                document.getElementById('qr-modal-room-code').textContent = this.roomCode;
+                document.getElementById('qr-modal-room-pwd').textContent = this.roomData.password || this.t('noPwdDisplay');
+                this.renderQrInto(document.getElementById('qr-modal-canvas'), this.getInviteUrl(), 220);
+                document.getElementById('qr-modal').classList.remove('hidden');
+            }
+            closeQrModal() { sfx.click(); document.getElementById('qr-modal').classList.add('hidden'); }
+            async copyRoomInfo() {
+                sfx.click();
+                if (!this.roomCode || !this.roomData) return;
+                const url = this.getInviteUrl();
+                const txt = this.lang === 'en'
+                    ? `🕵️ Join Guess Who Unlimited!\n🔗 ${url}\n🚪 Room: ${this.roomCode}`
+                    : `🕵️ 來玩《無限猜猜我是誰》！\n🔗 ${url}\n🚪 房號：${this.roomCode}`;
+                try {
+                    await navigator.clipboard.writeText(txt);
+                    this.showToast(this.lang === 'en' ? "Invite link copied!" : "已複製邀請連結！", "success");
+                } catch (e) {
+                    this.showToast(`房號：${this.roomCode}`, "info");
+                }
+            }
+            confirmLeaveToHome() {
+                if (!this.roomCode) return;
+                sfx.click();
+                this.showConfirm(this.t('leaveTitle'), this.isHost ? this.t('leaveMsgHost') : this.t('leaveMsgGuest'), () => this.leaveRoom());
+            }
+
+            // ==================== 4. MQTT 連線引擎 ====================
+            topicState(c) { return `${TOPIC_PREFIX}/${c}/state`; }
+            topicPing(c) { return `${TOPIC_PREFIX}/${c}/ping`; }
+            topicPlayer(c, u) { return `${TOPIC_PREFIX}/${c}/p/${u}`; }
+            topicPlayers(c) { return `${TOPIC_PREFIX}/${c}/p/+`; }
+            topicAction(c) { return `${TOPIC_PREFIX}/${c}/act`; }
+
+            connectBroker(broker, ms = 6000) {
+                return new Promise((resolve, reject) => {
+                    let done = false;
+                    let client;
+                    try {
+                        client = mqtt.connect(broker.url, { clientId: `gwu_${this.userId}_${Math.random().toString(36).slice(2,6)}`, clean: true, connectTimeout: ms, reconnectPeriod: 3500, keepalive: 30 });
+                    } catch (e) { reject(e); return; }
+                    const t = setTimeout(() => { if (!done) { done = true; try { client.end(true); } catch (e) {} reject(new Error('timeout')); } }, ms);
+                    client.once('connect', () => { if (!done) { done = true; clearTimeout(t); resolve({ client, broker }); } });
+                    client.once('error', err => { if (!done) { done = true; clearTimeout(t); try { client.end(true); } catch (e) {} reject(err); } });
+                });
+            }
+
+            async connectForHost() {
+                for (const b of MQTT_BROKERS) {
+                    try { return await this.connectBroker(b, 6000); } catch (e) {}
+                }
+                throw new Error(this.lang === 'en' ? "Cannot connect to server." : "無法連上雲端伺服器，請檢查網路");
+            }
+
+            findRoomAcrossBrokers(code, waitMs = 5500) {
+                return new Promise((resolve, reject) => {
+                    let resolved = false, doneCnt = 0, connCnt = 0;
+                    const clients = [];
+                    const stTopic = this.topicState(code), pgTopic = this.topicPing(code);
+                    const finishFail = () => {
+                        if (resolved) return;
+                        if (doneCnt >= MQTT_BROKERS.length) {
+                            reject(new Error(connCnt === 0
+                                ? (this.lang === 'en' ? "Cannot reach servers." : "無法連接伺服器")
+                                : (this.lang === 'en' ? `Room ${code} not found.` : `找不到房號「${code}」`)));
+                        }
+                    };
+                    MQTT_BROKERS.forEach(b => {
+                        let doneThis = false, ct = null, st = null;
+                        const mark = (c) => {
+                            if (doneThis) return; doneThis = true;
+                            if (ct) clearTimeout(ct); if (st) clearTimeout(st);
+                            doneCnt++;
+                            if (!resolved && c) try { c.end(true); } catch (e) {}
+                            finishFail();
+                        };
+                        let c;
+                        try { c = mqtt.connect(b.url, { clientId: `gwu_f_${this.userId}_${Math.random().toString(36).slice(2,6)}`, clean: true, connectTimeout: 7000, reconnectPeriod: 0 }); clients.push(c); } catch (e) { mark(null); return; }
+                        ct = setTimeout(() => mark(c), 7500);
+                        c.on('connect', () => {
+                            if (resolved) { try { c.end(true); } catch (e) {} return; }
+                            connCnt++; clearTimeout(ct);
+                            st = setTimeout(() => mark(c), waitMs);
+                            c.subscribe(stTopic, { qos: 1 }, err => {
+                                if (err) { mark(c); return; }
+                                c.publish(pgTopic, '1', { qos: 0 });
+                            });
+                        });
+                        c.on('message', (topic, payload) => {
+                            if (resolved || topic !== stTopic) return;
+                            try {
+                                const parsed = JSON.parse(payload.toString('utf8'));
+                                if (parsed && parsed.roomCode === code && parsed.status !== 'closed') {
+                                    resolved = true; clearTimeout(st);
+                                    c.options.reconnectPeriod = 3500;
+                                    clients.forEach(x => { if (x !== c) try { x.end(true); } catch (e) {} });
+                                    resolve({ client: c, broker: b, initialState: parsed });
+                                }
+                            } catch (e) {}
+                        });
+                        c.on('error', () => mark(c));
+                    });
+                });
+            }
+
+            attachRoomListeners(client, code) {
+                this.mqttClient = client;
+                const sub = () => {
+                    const topics = [this.topicState(code), this.topicPlayers(code), this.topicAction(code)];
+                    if (this.isHost) topics.push(this.topicPing(code));
+                    client.subscribe(topics, { qos: 1 });
+                };
+                sub();
+                client.on('connect', () => { this.setConnStatus(this.t('connConnected'), 'emerald'); sub(); if (this.isHost) this.republishHostPresence(); });
+                client.on('offline', () => this.setConnStatus(this.t('connOffline'), 'amber'));
+                client.on('message', (topic, payload) => {
+                    if (!this.roomCode || this.roomCode !== code) return;
+                    this.handleMqttMessage(topic, payload.toString('utf8').trim());
+                });
+            }
+
+            republishHostPresence() {
+                if (!this.isHost || !this.mqttClient || !this.roomCode || !this.wsState) return;
+                this.mqttClient.publish(this.topicState(this.roomCode), JSON.stringify(this.wsState), { qos: 1, retain: true });
+                Object.entries(this.wsPlayers).forEach(([u, p]) => {
+                    this.mqttClient.publish(this.topicPlayer(this.roomCode, u), JSON.stringify(p), { qos: 1, retain: true });
+                });
+            }
+
+            handleMqttMessage(topic, text) {
+                const code = this.roomCode;
+                if (topic === this.topicPing(code)) {
+                    if (this.isHost && Date.now() - this.lastPingReplyAt > 400) {
+                        this.lastPingReplyAt = Date.now();
+                        this.republishHostPresence();
+                    }
+                    return;
+                }
+                if (topic === this.topicState(code) && text) {
+                    try {
+                        const inc = JSON.parse(text);
+                        if (inc.status === 'closed') {
+                            if (!this.isHost) { this.showToast(this.lang === 'en' ? "Host closed room." : "房主已關閉房間", "warning"); this.leaveRoom(true); }
+                            return;
+                        }
+                        this.wsState = inc;
+                        this.rebuildAndRender();
+                    } catch (e) {}
+                    return;
+                }
+                const pPrefix = `${TOPIC_PREFIX}/${code}/p/`;
+                if (topic.startsWith(pPrefix)) {
+                    const uid = topic.slice(pPrefix.length);
+                    if (!text) {
+                        delete this.wsPlayers[uid];
+                        this.rebuildAndRender();
+                        return;
+                    }
+                    try {
+                        const p = JSON.parse(text);
+                        const isNew = !this.wsPlayers[uid];
+                        this.wsPlayers[uid] = p;
+                        if (isNew && uid !== this.userId) sfx.join();
+                        this.rebuildAndRender();
+                    } catch (e) {}
+                    return;
+                }
+                if (topic === this.topicAction(code) && text) {
+                    try {
+                        const act = JSON.parse(text);
+                        this.handleRoomAction(act);
+                    } catch (e) {}
+                }
+            }
+
+            publishState(patch) {
+                return new Promise(resolve => {
+                    if (!this.mqttClient || !this.roomCode) { resolve(); return; }
+                    this.wsState = { ...(this.wsState || {}), ...patch };
+                    this.mqttClient.publish(this.topicState(this.roomCode), JSON.stringify(this.wsState), { qos: 1, retain: true }, () => {
+                        this.rebuildAndRender();
+                        resolve();
+                    });
+                });
+            }
+
+            publishPlayer(uid, obj) {
+                return new Promise(resolve => {
+                    if (!this.mqttClient || !this.roomCode) { resolve(); return; }
+                    this.mqttClient.publish(this.topicPlayer(this.roomCode, uid), obj ? JSON.stringify(obj) : '', { qos: 1, retain: true }, () => resolve());
+                });
+            }
+
+            publishAction(act) {
+                if (!this.mqttClient || !this.roomCode) return;
+                this.mqttClient.publish(this.topicAction(this.roomCode), JSON.stringify(act), { qos: 1, retain: false });
+            }
+
+            gracefulDisconnect() {
+                if (!this.mqttClient || !this.roomCode) return;
+                try {
+                    if (this.isHost) this.mqttClient.publish(this.topicState(this.roomCode), JSON.stringify({ roomCode: this.roomCode, status: 'closed' }), { qos: 0, retain: true });
+                    else this.mqttClient.publish(this.topicPlayer(this.roomCode, this.userId), '', { qos: 0, retain: true });
+                } catch (e) {}
+            }
+
+            leaveRoom(silent = false) {
+                if (!silent) this.gracefulDisconnect();
+                const c = this.mqttClient; this.mqttClient = null;
+                setTimeout(() => { try { c?.end(true); } catch (e) {} }, 120);
+                this.isHost = false; this.roomCode = null; this.roomData = null; this.wsState = null; this.wsPlayers = {}; this.wsQA = [];
+                this.myEliminated.clear(); this.lastStageKey = ''; this.lastQrUrl = '';
+                this.updateHeaderRoomBadge(null);
+                this.setConnStatus(this.t('connReady'), 'emerald');
+                this.showView('view-home');
+            }
+
+            // ==================== 5. 建房 / 加房 / 加電腦 ====================
+            async createRoom() {
+                sfx.click();
+                const nickname = this.getValidatedNickname();
+                if (!nickname) return;
+                const noPwd = !!document.getElementById('check-no-password')?.checked;
+                const password = noPwd ? '' : (document.getElementById('input-create-password')?.value || '').trim();
+                if (!noPwd && !password) { this.showToast("請設定密碼或勾選不設密碼", "warning"); return; }
+
+                const btn = document.getElementById('btn-create-room');
+                btn.disabled = true; btn.textContent = this.t('btnCreatingRoom');
+                this.setConnStatus(this.t('connCreating'), 'amber');
+                try {
+                    const { client } = await this.connectForHost();
+                    const code = String(Math.floor(100000 + Math.random() * 900000));
+                    this.isHost = true; this.roomCode = code;
+                    this.wsPlayers = {}; this.wsQA = []; this.lastStageKey = '';
+
+                    const me = { id: this.userId, name: nickname, avatar: this.selectedAvatar, isBot: false, joinedAt: Date.now() };
+                    this.wsPlayers[this.userId] = me;
+
+                    this.wsState = {
+                        roomCode: code,
+                        password,
+                        hostId: this.userId,
+                        status: 'lobby',
+                        gameId: Date.now().toString(36),
+                        themes: ['anime', 'movies', 'hk_stars', 'cartoons'],
+                        boardSize: 24,
+                        maxLives: 2,
+                        cards: [],
+                        secrets: {},
+                        lives: {},
+                        qaLog: [],
+                        winnerId: null,
+                        winReason: '',
+                        playerMeta: { [this.userId]: me }
+                    };
+
+                    this.attachRoomListeners(client, code);
+                    await this.publishPlayer(this.userId, me);
+                    await this.publishState(this.wsState);
+                    this.updateHeaderRoomBadge(code);
+                    this.setConnStatus(this.t('connConnected'), 'emerald');
+                } catch (err) {
+                    this.setConnStatus(this.t('connFailed'), 'rose');
+                    this.showToast(err.message || "建立失敗", "error");
+                } finally {
+                    btn.disabled = false; btn.textContent = this.t('btnCreateRoom');
+                }
+            }
+
+            async joinRoom() {
+                sfx.click();
+                const nickname = this.getValidatedNickname();
+                if (!nickname) return;
+                const code = (document.getElementById('input-join-code')?.value || '').replace(/\D/g, '').trim();
+                const password = (document.getElementById('input-join-password')?.value || '').trim();
+                if (code.length !== 6) { this.showToast("請輸入 6 位數房號", "warning"); return; }
+
+                const btn = document.getElementById('btn-join-room');
+                btn.disabled = true; btn.textContent = this.t('btnJoiningRoom');
+                this.setConnStatus(this.t('connSearching'), 'amber');
+                try {
+                    const { client, initialState } = await this.findRoomAcrossBrokers(code, 5500);
+                    if (initialState.password && initialState.password !== password) {
+                        try { client.end(true); } catch (e) {}
+                        throw new Error(this.lang === 'en' ? "Wrong password!" : "密碼錯誤！");
+                    }
+                    const meta = initialState.playerMeta || {};
+                    let isReturning = !!meta[this.userId];
+                    if (!isReturning && initialState.status !== 'lobby') {
+                        const match = Object.entries(meta).find(([id, p]) => p && !p.isBot && p.name.toLowerCase() === nickname.toLowerCase());
+                        if (match) { this.userId = match[0]; isReturning = true; }
+                    }
+                    if (!isReturning && Object.keys(meta).length >= 2) {
+                        try { client.end(true); } catch (e) {}
+                        throw new Error(this.lang === 'en' ? "Room is full (2/2)!" : "房間已滿（上限 2 人）！");
+                    }
+
+                    const usedAvs = new Set(Object.values(meta).map(p => p?.avatar).filter(Boolean));
+                    let av = isReturning && meta[this.userId]?.avatar ? meta[this.userId].avatar : this.selectedAvatar;
+                    if (!isReturning && (!this.userPickedAvatar || usedAvs.has(av))) {
+                        const free = AVATARS.filter(a => !usedAvs.has(a));
+                        if (free.length) { av = free[Math.floor(Math.random() * free.length)]; this.selectedAvatar = av; this.renderAvatarGrid(); }
+                    }
+
+                    this.isHost = (initialState.hostId === this.userId);
+                    this.roomCode = code;
+                    this.wsState = initialState;
+                    this.wsPlayers = {};
+                    this.lastStageKey = '';
+
+                    const me = { id: this.userId, name: nickname, avatar: av, isBot: false, joinedAt: meta[this.userId]?.joinedAt || Date.now() };
+                    this.wsPlayers[this.userId] = me;
+                    this.attachRoomListeners(client, code);
+                    await this.publishPlayer(this.userId, me);
+                    await new Promise(r => setTimeout(r, 250));
+                    this.rebuildAndRender();
+                    this.updateHeaderRoomBadge(code);
+                    this.setConnStatus(this.t('connConnected'), 'emerald');
+                    sfx.join();
+                } catch (err) {
+                    this.setConnStatus(this.t('connReady'), 'emerald');
+                    this.showToast(err.message || "加入失敗", "error");
+                } finally {
+                    btn.disabled = false; btn.textContent = this.t('btnJoinRoom');
+                }
+            }
+
+            async addBotPlayer() {
+                if (!this.isHost || !this.roomData) return;
+                const players = Object.values(this.roomData.players || {});
+                if (players.length >= 2) { this.showToast(this.lang === 'en' ? "Room already has 2 players!" : "房間已滿 2 人！", "warning"); return; }
+                sfx.click();
+                const used = new Set(players.map(p => p.avatar));
+                const free = AVATARS.filter(a => !used.has(a));
+                const bot = { id: 'bot_ai', name: this.lang === 'en' ? 'Detective AI' : '名偵探 AI', avatar: free[Math.floor(Math.random() * free.length)] || '🤖', isBot: true, joinedAt: Date.now() };
+                this.wsPlayers[bot.id] = bot;
+                await this.publishPlayer(bot.id, bot);
+                await this.publishState({ playerMeta: { ...(this.wsState.playerMeta || {}), [bot.id]: bot } });
+            }
+
+            async removePlayer(uid) {
+                if (!this.isHost || uid === this.userId) return;
+                sfx.click();
+                delete this.wsPlayers[uid];
+                await this.publishPlayer(uid, null);
+                const meta = { ...(this.wsState.playerMeta || {}) };
+                delete meta[uid];
+                await this.publishState({ playerMeta: meta });
+            }
+
+            // ==================== 6. 大廳設定與渲染 ====================
+            rebuildAndRender() {
+                if (!this.wsState) return;
+                const merged = {};
+                Object.entries(this.wsPlayers).forEach(([id, p]) => merged[id] = p);
+                Object.entries(this.wsState.playerMeta || {}).forEach(([id, p]) => { if (!merged[id]) merged[id] = p; });
+                this.roomData = { ...this.wsState, players: merged };
+                this.renderRoomState(this.roomData, false);
+            }
+
+            renderRoomState(data, forceText = false) {
+                if (!data) return;
+                if (data.roomCode) this.updateHeaderRoomBadge(data.roomCode);
+                const key = `${data.status}_${data.gameId}`;
+
+                if (data.status === 'lobby') {
+                    if (this.lastStageKey !== key) { this.showView('view-lobby'); this.lastStageKey = key; }
+                    this.renderLobby(data);
+                } else if (data.status === 'playing') {
+                    if (this.lastStageKey !== key) {
+                        this.myEliminated.clear();
+                        this.secretHidden = false;
+                        this.showView('view-game');
+                        this.lastStageKey = key;
+                        this.renderGameBoard(data);
+                    } else if (forceText) {
+                        this.renderGameBoard(data);
+                    }
+                    this.renderGameDynamic(data);
+                } else if (data.status === 'result') {
+                    if (this.lastStageKey !== key) {
+                        this.showView('view-result');
+                        this.lastStageKey = key;
+                        this.renderResult(data, false);
+                    } else {
+                        this.renderResult(data, true);
+                    }
+                }
+            }
+
+            renderLobby(data) {
+                document.getElementById('lobby-room-code').textContent = data.roomCode;
+                document.getElementById('lobby-room-password').textContent = data.password || this.t('noPwdDisplay');
+                const inv = this.getInviteUrl();
+                if (inv !== this.lastQrUrl) { this.lastQrUrl = inv; this.renderQrInto(document.getElementById('lobby-qr-box'), inv, 72); }
+
+                const players = Object.values(data.players || {}).sort((a,b) => (a.joinedAt||0)-(b.joinedAt||0));
+                document.getElementById('lobby-player-count').textContent = String(players.length);
+
+                const hc = document.getElementById('host-controls');
+                const gw = document.getElementById('guest-waiting-banner');
+                if (this.isHost) {
+                    hc.classList.remove('hidden'); gw.classList.add('hidden');
+                    const bs = document.getElementById('select-board-size');
+                    if (bs) bs.value = String(data.boardSize || 24);
+                    const ml = document.getElementById('select-max-lives');
+                    if (ml) ml.value = String(data.maxLives || 2);
+                    const addBotBtn = document.getElementById('btn-add-bot');
+                    if (addBotBtn) addBotBtn.classList.toggle('hidden', players.length >= 2);
+                    this.renderThemeChips(data.themes || []);
+                } else {
+                    hc.classList.add('hidden'); gw.classList.remove('hidden');
+                    const info = document.getElementById('guest-config-info');
+                    if (info) {
+                        const names = (data.themes || []).map(id => {
+                            const th = THEMES.find(x => x.id === id);
+                            return th ? (this.lang === 'en' ? th.en : th.zh) : id;
+                        }).join(' · ');
+                        info.textContent = `${names} (${data.boardSize || 24})`;
+                    }
+                }
+
+                const grid = document.getElementById('lobby-players-grid');
+                grid.innerHTML = '';
+                players.forEach(p => {
+                    const isMe = p.id === this.userId;
+                    const isH = p.id === data.hostId;
+                    const div = document.createElement('div');
+                    div.className = `relative p-4 rounded-2xl border flex items-center gap-3 ${isMe ? 'bg-amber-400/20 border-amber-400/60' : 'bg-white/8 border-white/15'}`;
+                    div.innerHTML = `
+                        <div class="text-4xl">${this.escapeHtml(p.avatar)}</div>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-black text-white truncate">${this.escapeHtml(p.name)}</div>
+                            <div class="flex gap-1 mt-1 text-[10px] font-bold">
+                                ${isH ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/30 text-amber-200">${this.t('tagHost')}</span>` : ''}
+                                ${p.isBot ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/40 text-indigo-200">${this.t('tagBot')}</span>` : ''}
+                                ${isMe && !isH ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/30 text-cyan-200">${this.t('tagMe')}</span>` : ''}
+                            </div>
+                        </div>
+                        ${this.isHost && !isMe ? `<button type="button" class="rm-btn w-7 h-7 rounded-full bg-rose-500/30 hover:bg-rose-500 text-white text-xs font-black">✕</button>` : ''}
+                    `;
+                    const rm = div.querySelector('.rm-btn');
+                    if (rm) rm.onclick = () => this.removePlayer(p.id);
+                    grid.appendChild(div);
+                });
+            }
+
+            renderThemeChips(selected) {
+                const grid = document.getElementById('theme-chips-grid');
+                if (!grid) return;
+                const set = new Set(selected.length ? selected : ['anime']);
+                grid.innerHTML = '';
+                THEMES.forEach(th => {
+                    const on = set.has(th.id);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition ${on ? 'bg-cyan-400/25 border-cyan-300 text-cyan-100 shadow-sm' : 'bg-white/5 border-white/15 text-sky-300/65 hover:bg-white/10'}`;
+                    btn.textContent = this.lang === 'en' ? th.en : th.zh;
+                    btn.onclick = () => this.toggleTheme(th.id);
+                    grid.appendChild(btn);
+                });
+            }
+
+            async toggleTheme(id) {
+                if (!this.isHost || !this.wsState) return;
+                sfx.click();
+                const cur = [...(this.wsState.themes || [])];
+                const i = cur.indexOf(id);
+                if (i >= 0) { if (cur.length <= 1) return; cur.splice(i, 1); }
+                else cur.push(id);
+                await this.publishState({ themes: cur });
+            }
+
+            async selectAllThemes(all) {
+                if (!this.isHost || !this.wsState) return;
+                sfx.click();
+                await this.publishState({ themes: all ? THEMES.map(x => x.id) : ['anime'] });
+            }
+
+            async onConfigChange() {
+                if (!this.isHost || !this.wsState) return;
+                sfx.click();
+                const boardSize = parseInt(document.getElementById('select-board-size')?.value || '24', 10);
+                const maxLives = parseInt(document.getElementById('select-max-lives')?.value || '2', 10);
+                await this.publishState({ boardSize, maxLives });
+            }
+
+            // ==================== 7. 網上即時抓取人物與頭像引擎 ====================
+            async fetchAniListCharacters(count) {
+                const page = 1 + Math.floor(Math.random() * 8); // Top 400 popular anime characters
+                const query = `query ($page: Int, $perPage: Int) {
+                    Page(page: $page, perPage: $perPage) {
+                        characters(sort: FAVOURITES_DESC) {
+                            id
+                            name { full native }
+                            image { medium }
+                            media(perPage: 1, sort: POPULARITY_DESC) {
+                                nodes { title { native romaji english } }
+                            }
+                        }
+                    }
+                }`;
+                try {
+                    const ctrl = new AbortController();
+                    const tm = setTimeout(() => ctrl.abort(), 5000);
+                    const res = await fetch('https://graphql.anilist.co', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({ query, variables: { page, perPage: Math.min(50, Math.max(20, count + 10)) } }),
+                        signal: ctrl.signal
+                    });
+                    clearTimeout(tm);
+                    if (!res.ok) return [];
+                    const json = await res.json();
+                    const list = json?.data?.Page?.characters || [];
+                    return list
+                        .filter(c => c?.image?.medium && !c.image.medium.includes('default.jpg'))
+                        .map(c => {
+                            const m = c.media?.nodes?.[0]?.title;
+                            const sub = m ? (m.native || m.english || m.romaji || '') : 'Anime';
+                            return {
+                                id: `ani_${c.id}`,
+                                zh: c.name.native || c.name.full,
+                                en: c.name.full || c.name.native,
+                                sub: sub.slice(0, 16),
+                                img: c.image.medium,
+                                emoji: '✨',
+                                cat: 'anime',
+                                tags: '動漫,二次元'
+                            };
+                        });
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            async fetchWikiThumbMap(wikiTitles) {
+                const map = {};
+                const unique = Array.from(new Set(wikiTitles.filter(Boolean)));
+                // Wikipedia API 每次可批量查詢最多 45 個條目，極速！
+                for (let i = 0; i < unique.length; i += 45) {
+                    const chunk = unique.slice(i, i + 45);
+                    try {
+                        const ctrl = new AbortController();
+                        const tm = setTimeout(() => ctrl.abort(), 5500);
+                        const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(chunk.join('|'))}&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=240&format=json&origin=*`;
+                        const res = await fetch(url, { signal: ctrl.signal });
+                        clearTimeout(tm);
+                        if (!res.ok) continue;
+                        const json = await res.json();
+                        const normMap = {};
+                        (json?.query?.normalized || []).forEach(n => { normMap[n.to] = n.from; });
+                        const redirMap = {};
+                        (json?.query?.redirects || []).forEach(r => { redirMap[r.to] = r.from; });
+                        const pages = Object.values(json?.query?.pages || {});
+                        pages.forEach(p => {
+                            if (!p?.thumbnail?.source) return;
+                            const t1 = p.title;
+                            const t2 = redirMap[t1] || t1;
+                            const t3 = normMap[t2] || t2;
+                            map[t1] = p.thumbnail.source;
+                            map[t2] = p.thumbnail.source;
+                            map[t3] = p.thumbnail.source;
+                        });
+                    } catch (e) {}
+                }
+                return map;
+            }
+
+            async buildBoardCharacters(selectedThemes, needed) {
+                const themes = selectedThemes && selectedThemes.length ? selectedThemes : ['anime', 'movies'];
+                const perTheme = Math.ceil((needed + 10) / themes.length);
+                let candidates = [];
+
+                const promises = themes.map(async th => {
+                    if (th === 'anime') {
+                        const ani = await this.fetchAniListCharacters(perTheme);
+                        if (ani.length > 0) return ani;
+                        return THEME_POOLS.anime_fallback.map((x, idx) => ({
+                            id: `anifb_${idx}`, zh: x[0], en: x[1], wiki: x[2], emoji: x[3], tags: x[4], cat: 'anime', sub: '動漫'
+                        }));
+                    }
+                    const pool = THEME_POOLS[th] || [];
+                    const thObj = THEMES.find(t => t.id === th);
+                    const subLbl = thObj ? thObj.zh.replace(/^[^\s]+\s/, '') : th;
+                    return [...pool].sort(() => Math.random() - 0.5).slice(0, perTheme + 6).map((x, idx) => ({
+                        id: `${th}_${idx}_${x[1].replace(/\W/g,'').slice(0,8)}`,
+                        zh: x[0], en: x[1], wiki: x[2], emoji: x[3], tags: x[4], cat: th, sub: subLbl
+                    }));
+                });
+
+                const results = await Promise.all(promises);
+                results.forEach(arr => candidates.push(...arr));
+
+                // 批量抓取需要維基縮圖的人物
+                const needWiki = candidates.filter(c => !c.img && c.wiki).map(c => c.wiki);
+                if (needWiki.length > 0) {
+                    const thumbMap = await this.fetchWikiThumbMap(needWiki);
+                    candidates.forEach(c => {
+                        if (!c.img && c.wiki && thumbMap[c.wiki]) c.img = thumbMap[c.wiki];
+                    });
+                }
+
+                // 去重並優先選取「有真實頭像」的角色，不足再用 Emoji 卡片補足
+                const seen = new Set();
+                const withImg = [], noImg = [];
+                candidates.sort(() => Math.random() - 0.5).forEach(c => {
+                    const k = c.zh.toLowerCase();
+                    if (seen.has(k)) return;
+                    seen.add(k);
+                    if (c.img) withImg.push(c);
+                    else noImg.push(c);
+                });
+
+                return [...withImg, ...noImg].slice(0, needed);
+            }
+
+            async startGame() {
+                if (!this.isHost || !this.roomData) return;
+                const players = Object.values(this.roomData.players || {});
+                if (players.length < 2) {
+                    this.showToast(this.lang === 'en' ? "Need 2 players! Invite a friend or add AI." : "需要 2 名玩家！請邀請好友或加入電腦對手", "warning");
+                    return;
+                }
+                sfx.click();
+                const btn = document.getElementById('btn-start-game');
+                const rBtn = document.getElementById('res-host-rematch-btn');
+                if (btn) { btn.disabled = true; btn.textContent = this.t('btnFetchingChars'); }
+                if (rBtn) rBtn.disabled = true;
+
+                try {
+                    const boardSize = this.wsState.boardSize || 24;
+                    const maxLives = this.wsState.maxLives || 2;
+                    const cards = await this.buildBoardCharacters(this.wsState.themes, boardSize);
+                    if (cards.length < 4) throw new Error("抽取人物失敗，請重試");
+
+                    // 為兩位玩家各自隨機抽取一個秘密角色（不重複）
+                    const shuffled = [...cards].sort(() => Math.random() - 0.5);
+                    const secrets = {};
+                    const lives = {};
+                    const meta = {};
+                    players.slice(0, 2).forEach((p, idx) => {
+                        secrets[p.id] = shuffled[idx].id;
+                        lives[p.id] = maxLives;
+                        meta[p.id] = p;
+                    });
+
+                    await this.publishState({
+                        status: 'playing',
+                        gameId: Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+                        cards,
+                        secrets,
+                        lives,
+                        qaLog: [],
+                        winnerId: null,
+                        winReason: '',
+                        playerMeta: meta
+                    });
+                } catch (e) {
+                    this.showToast(e.message || "開局失敗", "error");
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = this.t('btnStartGame'); }
+                    if (rBtn) rBtn.disabled = false;
+                }
+            }
+
+            // ==================== 8. 對戰主畫面渲染與翻牌 ====================
+            getCardName(c) {
+                if (!c) return '?';
+                return this.lang === 'en' ? (c.en || c.zh) : (c.zh || c.en);
+            }
+
+            renderGameBoard(data) {
+                const cards = data.cards || [];
+                const mySecId = (data.secrets || {})[this.userId];
+                const myCard = cards.find(c => c.id === mySecId);
+
+                const imgEl = document.getElementById('my-secret-img');
+                if (myCard?.img) {
+                    imgEl.src = myCard.img;
+                    imgEl.classList.remove('hidden');
+                } else {
+                    imgEl.src = '';
+                    imgEl.classList.add('hidden');
+                }
+                document.getElementById('my-secret-name').textContent = this.secretHidden ? '???' : this.getCardName(myCard);
+                document.getElementById('my-secret-sub').textContent = this.secretHidden ? '' : (myCard?.sub || '');
+                document.getElementById('board-total-count').textContent = String(cards.length);
+
+                const grid = document.getElementById('board-grid');
+                grid.innerHTML = '';
+                cards.forEach(c => {
+                    const isElim = this.myEliminated.has(c.id);
+                    const div = document.createElement('div');
+                    div.setAttribute('data-card-id', c.id);
+                    div.className = `char-card relative rounded-2xl overflow-hidden bg-slate-900/80 border-2 border-white/15 hover:border-cyan-400/70 cursor-pointer flex flex-col ${isElim ? 'eliminated' : ''}`;
+                    div.innerHTML = `
+                        <div class="w-full aspect-square bg-slate-800 relative overflow-hidden flex items-center justify-center">
+                            ${c.img
+                                ? `<img src="${this.escapeHtml(c.img)}" alt="${this.escapeHtml(this.getCardName(c))}" loading="lazy" class="w-full h-full object-cover object-top" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">`
+                                : ''
+                            }
+                            <div class="${c.img ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-4xl bg-gradient-to-br from-indigo-900 to-slate-900">${this.escapeHtml(c.emoji || '🎭')}</div>
+                            <div class="elim-mark hidden absolute inset-0 bg-slate-950/65 items-center justify-center text-3xl font-black text-rose-400">✕</div>
+                        </div>
+                        <div class="px-1.5 py-1.5 text-center bg-slate-950/85">
+                            <div class="text-[11px] sm:text-xs font-black text-white truncate">${this.escapeHtml(this.getCardName(c))}</div>
+                        </div>
+                    `;
+                    div.onclick = () => this.toggleEliminateCard(c.id);
+                    grid.appendChild(div);
+                });
+
+                this.updateRemainCounter(cards.length);
+            }
+
+            toggleEliminateCard(cardId) {
+                sfx.flip();
+                if (this.myEliminated.has(cardId)) this.myEliminated.delete(cardId);
+                else this.myEliminated.add(cardId);
+
+                const el = document.querySelector(`[data-card-id="${cardId}"]`);
+                if (el) el.classList.toggle('eliminated', this.myEliminated.has(cardId));
+                this.updateRemainCounter((this.roomData?.cards || []).length);
+            }
+
+            resetMyFlips() {
+                sfx.click();
+                this.myEliminated.clear();
+                document.querySelectorAll('#board-grid .char-card').forEach(el => el.classList.remove('eliminated'));
+                this.updateRemainCounter((this.roomData?.cards || []).length);
+            }
+
+            updateRemainCounter(total) {
+                const rem = Math.max(0, total - this.myEliminated.size);
+                document.getElementById('board-remain-count').textContent = String(rem);
+            }
+
+            toggleSecretMask() {
+                sfx.click();
+                this.secretHidden = !this.secretHidden;
+                document.getElementById('my-secret-mask').classList.toggle('hidden', !this.secretHidden);
+                const btn = document.getElementById('btn-toggle-mask');
+                if (btn) btn.textContent = this.secretHidden ? this.t('btnShowSecret') : this.t('btnHideSecret');
+                const myCard = (this.roomData?.cards || []).find(c => c.id === (this.roomData?.secrets || {})[this.userId]);
+                document.getElementById('my-secret-name').textContent = this.secretHidden ? '???' : this.getCardName(myCard);
+                document.getElementById('my-secret-sub').textContent = this.secretHidden ? '' : (myCard?.sub || '');
+            }
+
+            renderGameDynamic(data) {
+                const players = Object.values(data.players || {});
+                const opp = players.find(p => p.id !== this.userId);
+                const myLives = (data.lives || {})[this.userId] ?? (data.maxLives || 2);
+                document.getElementById('my-lives-display').textContent = myLives > 0 ? '❤️'.repeat(myLives) : '💔';
+
+                const oppPill = document.getElementById('opponent-status-pill');
+                if (oppPill && opp) {
+                    const oppLives = (data.lives || {})[opp.id] ?? (data.maxLives || 2);
+                    oppPill.textContent = `${opp.avatar} ${opp.name} ${'❤️'.repeat(Math.max(0, oppLives))}`;
+                }
+
+                // 渲染是非問答紀錄與待回答框
+                const qaLog = data.qaLog || [];
+                const pendingForMe = [...qaLog].reverse().find(q => q.fromId !== this.userId && !q.answer);
+                const inBox = document.getElementById('incoming-q-box');
+                if (pendingForMe) {
+                    inBox.classList.remove('hidden');
+                    inBox.dataset.qid = pendingForMe.id;
+                    document.getElementById('incoming-q-text').textContent = pendingForMe.text;
+                } else {
+                    inBox.classList.add('hidden');
+                }
+
+                const list = document.getElementById('qa-log-list');
+                list.innerHTML = '';
+                if (qaLog.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'py-6 text-center text-xs text-sky-200/75 leading-relaxed';
+                    empty.textContent = this.t('qaEmpty');
+                    list.appendChild(empty);
+                    return;
+                }
+
+                [...qaLog].reverse().forEach(q => {
+                    const isMe = q.fromId === this.userId;
+                    const ansTxt = q.answer === 'yes' ? this.t('ansYesBadge')
+                        : (q.answer === 'no' ? this.t('ansNoBadge')
+                        : (q.answer === 'unsure' ? this.t('ansUnsureBadge') : this.t('ansPendingBadge')));
+                    const ansCls = q.answer === 'yes' ? 'text-emerald-300'
+                        : (q.answer === 'no' ? 'text-rose-300' : 'text-amber-300');
+
+                    const row = document.createElement('div');
+                    row.className = `p-2.5 rounded-xl border ${isMe ? 'bg-cyan-500/15 border-cyan-400/35' : 'bg-white/5 border-white/10'}`;
+                    row.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-sky-200 mb-0.5">
+                            <span>${this.escapeHtml(q.fromAvatar || '')} ${this.escapeHtml(q.fromName || '')}</span>
+                            <span class="font-black ${ansCls}">${ansTxt}</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-black text-white break-words">${this.escapeHtml(q.text)}</div>
+                    `;
+                    list.appendChild(row);
+                });
+            }
+
+            // ==================== 9. 線上是非問答與猜測動作 ====================
+            sendQuestion() {
+                if (!this.roomData || this.roomData.status !== 'playing') return;
+                const inp = document.getElementById('input-ask-q');
+                const text = (inp?.value || '').trim();
+                if (!text) return;
+                sfx.click();
+                inp.value = '';
+                const me = (this.roomData.players || {})[this.userId] || { name: 'Player', avatar: this.selectedAvatar };
+                const qObj = {
+                    id: `q_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,5)}`,
+                    fromId: this.userId,
+                    fromName: me.name,
+                    fromAvatar: me.avatar,
+                    text,
+                    answer: null
+                };
+                if (this.isHost) this.handleRoomAction({ type: 'ask', q: qObj });
+                else this.publishAction({ type: 'ask', q: qObj });
+            }
+
+            answerIncomingQ(ans) {
+                const qid = document.getElementById('incoming-q-box')?.dataset?.qid;
+                if (!qid) return;
+                sfx.click();
+                if (this.isHost) this.handleRoomAction({ type: 'answer', qid, answer: ans });
+                else this.publishAction({ type: 'answer', qid, answer: ans });
+            }
+
+            openGuessModal() {
+                if (!this.roomData || this.roomData.status !== 'playing') return;
+                sfx.click();
+                const grid = document.getElementById('guess-modal-grid');
+                grid.innerHTML = '';
+                const cards = (this.roomData.cards || []).filter(c => !this.myEliminated.has(c.id));
+                const showList = cards.length > 0 ? cards : (this.roomData.cards || []);
+
+                showList.forEach(c => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'rounded-2xl overflow-hidden bg-slate-900 border-2 border-white/15 hover:border-amber-400 transition flex flex-col text-center';
+                    btn.innerHTML = `
+                        <div class="w-full aspect-square bg-slate-800 flex items-center justify-center overflow-hidden">
+                            ${c.img ? `<img src="${this.escapeHtml(c.img)}" class="w-full h-full object-cover object-top">` : `<span class="text-3xl">${this.escapeHtml(c.emoji || '🎭')}</span>`}
+                        </div>
+                        <div class="p-1.5 text-xs font-black text-white truncate w-full">${this.escapeHtml(this.getCardName(c))}</div>
+                    `;
+                    btn.onclick = () => {
+                        this.closeGuessModal();
+                        this.submitFinalGuess(c.id);
+                    };
+                    grid.appendChild(btn);
+                });
+                document.getElementById('guess-modal').classList.remove('hidden');
+            }
+
+            closeGuessModal() {
+                document.getElementById('guess-modal')?.classList.add('hidden');
+            }
+
+            submitFinalGuess(cardId) {
+                if (!this.roomData || this.roomData.status !== 'playing') return;
+                sfx.click();
+                const act = { type: 'guess', fromId: this.userId, cardId };
+                if (this.isHost) this.handleRoomAction(act);
+                else this.publishAction(act);
+            }
+
+            async handleRoomAction(act) {
+                if (!this.isHost || !this.wsState || this.wsState.status !== 'playing') return;
+
+                if (act.type === 'ask' && act.q) {
+                    const qaLog = [...(this.wsState.qaLog || []), act.q];
+                    await this.publishState({ qaLog });
+
+                    // 若對手是 AI 電腦，自動根據秘密角色標籤回應是非題
+                    const opp = Object.values(this.roomData?.players || {}).find(p => p.id !== act.q.fromId);
+                    if (opp && opp.isBot) {
+                        setTimeout(() => this.botAnswerQuestion(act.q, opp), 700);
+                    }
+                    return;
+                }
+
+                if (act.type === 'answer' && act.qid) {
+                    const qaLog = (this.wsState.qaLog || []).map(q => q.id === act.qid ? { ...q, answer: act.answer } : q);
+                    await this.publishState({ qaLog });
+                    return;
+                }
+
+                if (act.type === 'guess' && act.fromId && act.cardId) {
+                    const players = Object.values(this.roomData?.players || {});
+                    const guesser = players.find(p => p.id === act.fromId);
+                    const opp = players.find(p => p.id !== act.fromId);
+                    if (!opp) return;
+
+                    const oppSecretId = (this.wsState.secrets || {})[opp.id];
+                    const guessedCard = (this.wsState.cards || []).find(c => c.id === act.cardId);
+
+                    if (act.cardId === oppSecretId) {
+                        await this.publishState({
+                            status: 'result',
+                            winnerId: act.fromId,
+                            winReason: this.lang === 'en'
+                                ? `${guesser?.name} correctly guessed ${this.getCardName(guessedCard)}!`
+                                : `${guesser?.name} 成功猜中「${this.getCardName(guessedCard)}」！`
+                        });
+                    } else {
+                        const lives = { ...(this.wsState.lives || {}) };
+                        lives[act.fromId] = Math.max(0, (lives[act.fromId] ?? 2) - 1);
+                        const qaLog = [...(this.wsState.qaLog || []), {
+                            id: `g_${Date.now().toString(36)}`,
+                            fromId: act.fromId,
+                            fromName: guesser?.name || '',
+                            fromAvatar: guesser?.avatar || '🎯',
+                            text: this.lang === 'en' ? `🎯 Guessed: ${this.getCardName(guessedCard)}` : `🎯 猜測：${this.getCardName(guessedCard)}`,
+                            answer: 'no'
+                        }];
+                        if (lives[act.fromId] <= 0) {
+                            await this.publishState({
+                                status: 'result',
+                                lives,
+                                qaLog,
+                                winnerId: opp.id,
+                                winReason: this.lang === 'en'
+                                    ? `${guesser?.name} ran out of lives!`
+                                    : `${guesser?.name} 猜錯機會用盡！`
+                            });
+                        } else {
+                            await this.publishState({ lives, qaLog });
+                            if (act.fromId === this.userId) {
+                                sfx.wrong();
+                                this.showToast(this.lang === 'en' ? "Wrong guess! -1 heart" : "猜錯了！扣除 1 顆心", "error");
+                            }
+                        }
+                    }
+                }
+            }
+
+            botAnswerQuestion(qObj, bot) {
+                if (!this.wsState || this.wsState.status !== 'playing') return;
+                const botSecId = (this.wsState.secrets || {})[bot.id];
+                const card = (this.wsState.cards || []).find(c => c.id === botSecId);
+                const q = String(qObj.text || '').toLowerCase();
+                const tags = `${card?.tags || ''} ${card?.zh || ''} ${card?.en || ''} ${card?.sub || ''}`.toLowerCase();
+
+                let ans = 'unsure';
+                const checks = [
+                    [/男|male|man|boy/, '男'],
+                    [/女|female|woman|girl/, '女'],
+                    [/眼鏡|glasses/, '眼鏡'],
+                    [/鬍|beard|mustache/, '鬍鬚'],
+                    [/光頭|bald/, '光頭'],
+                    [/動漫|anime/, '動漫'],
+                    [/香港|hk|hong kong/, '香港'],
+                    [/歌手|singer|音樂/, '歌手'],
+                    [/演員|actor|電影/, '演員'],
+                    [/運動|sport|球|劍/, '運動員'],
+                    [/英雄|hero|marvel|dc/, '英雄'],
+                    [/動物|貓|狗|豬|熊|鴨|鼠|animal/, '動物']
+                ];
+                for (const [rx, kw] of checks) {
+                    if (rx.test(q)) {
+                        ans = tags.includes(kw) ? 'yes' : 'no';
+                        break;
+                    }
+                }
+                this.handleRoomAction({ type: 'answer', qid: qObj.id, answer: ans });
+            }
+
+            // ==================== 10. 勝負結算與紙花 ====================
+            renderResult(data, silent = false) {
+                const isWinner = data.winnerId === this.userId;
+                if (!silent) {
+                    if (isWinner) { sfx.win(); this.startConfetti(); }
+                    else sfx.wrong();
+                }
+
+                const players = Object.values(data.players || {});
+                const winner = players.find(p => p.id === data.winnerId);
+                document.getElementById('res-icon').textContent = isWinner ? '🏆' : '🕵️';
+                document.getElementById('res-title').textContent = isWinner
+                    ? (this.lang === 'en' ? 'You Win!' : '🎉 你贏了！')
+                    : (this.lang === 'en' ? `${winner?.name || ''} Wins!` : `${winner?.name || ''} 獲勝！`);
+                document.getElementById('res-subtitle').textContent = data.winReason || '';
+
+                const grid = document.getElementById('res-reveal-grid');
+                grid.innerHTML = '';
+                players.forEach(p => {
+                    const cid = (data.secrets || {})[p.id];
+                    const c = (data.cards || []).find(x => x.id === cid);
+                    const box = document.createElement('div');
+                    box.className = 'p-3.5 rounded-2xl bg-slate-900/70 border border-white/15 flex flex-col items-center';
+                    box.innerHTML = `
+                        <div class="text-xs font-bold text-sky-200 mb-2">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</div>
+                        <div class="w-24 h-24 rounded-2xl overflow-hidden bg-slate-800 border-2 border-amber-400/70 mb-2 flex items-center justify-center">
+                            ${c?.img ? `<img src="${this.escapeHtml(c.img)}" class="w-full h-full object-cover object-top">` : `<span class="text-4xl">${this.escapeHtml(c?.emoji || '🎭')}</span>`}
+                        </div>
+                        <div class="text-sm sm:text-base font-black text-amber-300">${this.escapeHtml(this.getCardName(c))}</div>
+                    `;
+                    grid.appendChild(box);
+                });
+
+                document.getElementById('res-host-rematch-btn').classList.toggle('hidden', !this.isHost);
+                document.getElementById('res-host-lobby-btn').classList.toggle('hidden', !this.isHost);
+                document.getElementById('res-guest-wait').classList.toggle('hidden', this.isHost);
+            }
+
+            async returnToLobby() {
+                if (!this.isHost) return;
+                sfx.click();
+                await this.publishState({ status: 'lobby', cards: [], secrets: {}, qaLog: [], winnerId: null });
+            }
+
+            startConfetti() {
+                const canvas = document.getElementById('confetti-canvas');
+                if (!canvas) return;
+                canvas.classList.remove('hidden');
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+                const colors = ['#fbbf24','#34d399','#38bdf8','#f472b6','#a78bfa'];
+                const pieces = Array.from({ length: 80 }, () => ({
+                    x: Math.random() * canvas.width, y: Math.random() * canvas.height - canvas.height,
+                    w: 7 + Math.random() * 6, h: 4 + Math.random() * 4,
+                    c: colors[Math.floor(Math.random() * colors.length)],
+                    vy: 2.2 + Math.random() * 3, vx: (Math.random() - 0.5) * 1.5, rot: Math.random() * 6
+                }));
+                const tick = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    pieces.forEach(p => {
+                        p.y += p.vy; p.x += p.vx; p.rot += 0.1;
+                        if (p.y > canvas.height) { p.y = -15; p.x = Math.random() * canvas.width; }
+                        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+                        ctx.fillStyle = p.c; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore();
+                    });
+                    this.confettiAnimId = requestAnimationFrame(tick);
+                };
+                this.stopConfetti();
+                canvas.classList.remove('hidden');
+                this.confettiAnimId = requestAnimationFrame(tick);
+            }
+            stopConfetti() {
+                if (this.confettiAnimId) { cancelAnimationFrame(this.confettiAnimId); this.confettiAnimId = null; }
+                document.getElementById('confetti-canvas')?.classList.add('hidden');
+            }
+        }
+
+        window.app = new GuessWhoApp();
+    </script>
+</body>
+</html>
