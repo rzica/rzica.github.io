@@ -244,7 +244,16 @@
 
                 <!-- 房主設定區 -->
                 <div id="host-controls" class="hidden my-5 p-4 rounded-2xl bg-slate-900/60 border border-white/15 space-y-4">
+                    <!-- 遊戲模式切換：主題抓圖 vs 自訂純文字角色 -->
                     <div>
+                        <label for="select-game-mode" class="block text-xs font-bold text-fuchsia-300 mb-1" data-i18n="gameModeLabel">🎮 遊戲模式</label>
+                        <select id="select-game-mode" onchange="app.onConfigChange()" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-xs sm:text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-fuchsia-400">
+                            <option value="themed" selected data-i18n="mode_themed">🖼️ 主題抽角色（附人物圖片）</option>
+                            <option value="custom" data-i18n="mode_custom">✏️ 自訂角色模式（玩家自設，純文字不用圖片）</option>
+                        </select>
+                    </div>
+
+                    <div id="theme-select-wrap">
                         <div class="flex items-center justify-between gap-2 mb-2">
                             <span class="text-xs font-bold text-cyan-300" data-i18n="themeSelectLabel">🎭 選擇人物主題（可單選或多選）</span>
                             <div class="flex gap-1.5">
@@ -256,7 +265,7 @@
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
-                        <div>
+                        <div id="board-size-wrap">
                             <label for="select-board-size" class="block text-xs font-bold text-amber-300 mb-1" data-i18n="boardSizeLabel">🧩 盤面人數</label>
                             <select id="select-board-size" onchange="app.onConfigChange()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/20 text-xs sm:text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
                                 <option value="16" data-i18n="size_16">16 人（快速局）</option>
@@ -284,6 +293,27 @@
                 <div id="guest-waiting-banner" class="hidden my-4 p-4 rounded-2xl bg-cyan-950/50 border border-cyan-400/30 text-center space-y-1">
                     <p class="text-sm font-bold text-cyan-200" data-i18n="guestWaitBanner">⏳ 等待房主抽取人物開始遊戲...</p>
                     <p id="guest-config-info" class="text-xs font-bold text-amber-300"></p>
+                </div>
+
+                <!-- 自訂角色共編面板（自訂模式下，房主與訪客皆可新增角色，不用圖片） -->
+                <div id="custom-chars-panel" class="hidden my-4 p-4 rounded-2xl bg-fuchsia-950/35 border border-fuchsia-400/35 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs sm:text-sm font-black text-fuchsia-200" data-i18n="customPanelTitle">✏️ 自訂角色清單（純文字，不用圖片）</span>
+                        <div class="flex items-center gap-2">
+                            <span id="custom-chars-count" class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-xs font-black">0 / 4+</span>
+                            <button id="btn-clear-custom-chars" type="button" onclick="app.clearCustomChars()" class="hidden px-2.5 py-0.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 text-rose-200 text-[11px] font-bold transition" data-i18n="btnClearCustom">清空</button>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="input-custom-char" maxlength="200" placeholder="輸入角色名稱（可用逗號一次輸入多個）" data-i18n-placeholder="customInputPlaceholder"
+                            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900/85 border border-white/20 text-white font-bold placeholder-sky-300/45 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 text-xs sm:text-sm">
+                        <button type="button" onclick="app.addCustomCharsFromInput()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-400 to-pink-500 text-slate-950 font-black text-xs sm:text-sm btn-3d shrink-0" data-i18n="btnAddCustom">➕ 加入</button>
+                    </div>
+
+                    <div id="custom-chars-list" class="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto custom-scroll p-1">
+                        <!-- 由 JS 動態填入自訂角色標籤 -->
+                    </div>
                 </div>
 
                 <!-- 玩家列表 -->
@@ -428,6 +458,15 @@
                 qrModalBadge: "📱 掃碼加入",
                 qrClickZoom: "📱 放大掃碼",
                 btnLeaveRoom: "🚪 離開",
+                gameModeLabel: "🎮 遊戲模式",
+                mode_themed: "🖼️ 主題抽角色（附人物圖片）",
+                mode_custom: "✏️ 自訂角色模式（玩家自設，純文字不用圖片）",
+                customPanelTitle: "✏️ 自訂角色清單（雙方皆可加入，純文字不用圖片）",
+                customInputPlaceholder: "輸入角色名稱（可用逗號一次加入多個）",
+                btnAddCustom: "➕ 加入",
+                btnClearCustom: "清空",
+                customEmptyHint: "尚未加入角色，請輸入至少 4 個角色名稱即可開戰！",
+                btnStartCustom: "🕵️ 開始自訂角色對戰！",
                 themeSelectLabel: "🎭 選擇人物主題（可單選或多選）",
                 btnSelectAll: "全選",
                 btnClearAll: "重設",
@@ -511,6 +550,15 @@
                 qrModalBadge: "📱 Scan to Join",
                 qrClickZoom: "📱 Enlarge QR",
                 btnLeaveRoom: "🚪 Leave",
+                gameModeLabel: "🎮 Game Mode",
+                mode_themed: "🖼️ Themed Characters (With Portraits)",
+                mode_custom: "✏️ Custom Characters (Player-defined, Text Only)",
+                customPanelTitle: "✏️ Custom Character List (Both players can add, text only)",
+                customInputPlaceholder: "Enter character name(s) separated by commas...",
+                btnAddCustom: "➕ Add",
+                btnClearCustom: "Clear",
+                customEmptyHint: "No characters yet. Add at least 4 names to start!",
+                btnStartCustom: "🕵️ Start Custom Battle!",
                 themeSelectLabel: "🎭 Character Themes (Single or Multi-select)",
                 btnSelectAll: "All",
                 btnClearAll: "Reset",
@@ -909,6 +957,7 @@
                 document.getElementById('input-join-password')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.joinRoom(); });
                 document.getElementById('input-create-password')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.createRoom(); });
                 document.getElementById('input-ask-q')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.sendQuestion(); });
+                document.getElementById('input-custom-char')?.addEventListener('keydown', e => { if (e.key === 'Enter') this.addCustomCharsFromInput(); });
 
                 document.addEventListener('visibilitychange', () => {
                     if (!document.hidden && this.isHost && this.roomCode && this.wsState && this.mqttClient?.connected) {
@@ -1294,6 +1343,8 @@
                         hostId: this.userId,
                         status: 'lobby',
                         gameId: Date.now().toString(36),
+                        gameMode: 'themed',
+                        customChars: [],
                         themes: ['anime', 'movies', 'hk_stars', 'cartoons'],
                         boardSize: 24,
                         maxLives: 2,
@@ -1449,26 +1500,45 @@
                 const players = Object.values(data.players || {}).sort((a,b) => (a.joinedAt||0)-(b.joinedAt||0));
                 document.getElementById('lobby-player-count').textContent = String(players.length);
 
+                const gameMode = data.gameMode || 'themed';
+                const isCustom = gameMode === 'custom';
                 const hc = document.getElementById('host-controls');
                 const gw = document.getElementById('guest-waiting-banner');
+                const customPanel = document.getElementById('custom-chars-panel');
+
+                if (customPanel) customPanel.classList.toggle('hidden', !isCustom);
+                if (isCustom) this.renderCustomCharsList(data.customChars || []);
+
                 if (this.isHost) {
                     hc.classList.remove('hidden'); gw.classList.add('hidden');
+                    const gm = document.getElementById('select-game-mode');
+                    if (gm) gm.value = gameMode;
+                    document.getElementById('theme-select-wrap')?.classList.toggle('hidden', isCustom);
+                    document.getElementById('board-size-wrap')?.classList.toggle('hidden', isCustom);
                     const bs = document.getElementById('select-board-size');
                     if (bs) bs.value = String(data.boardSize || 24);
                     const ml = document.getElementById('select-max-lives');
                     if (ml) ml.value = String(data.maxLives || 2);
                     const addBotBtn = document.getElementById('btn-add-bot');
                     if (addBotBtn) addBotBtn.classList.toggle('hidden', players.length >= 2);
-                    this.renderThemeChips(data.themes || []);
+                    const startBtn = document.getElementById('btn-start-game');
+                    if (startBtn && !startBtn.disabled) {
+                        startBtn.textContent = isCustom ? this.t('btnStartCustom') : this.t('btnStartGame');
+                    }
+                    if (!isCustom) this.renderThemeChips(data.themes || []);
                 } else {
                     hc.classList.add('hidden'); gw.classList.remove('hidden');
                     const info = document.getElementById('guest-config-info');
                     if (info) {
-                        const names = (data.themes || []).map(id => {
-                            const th = THEMES.find(x => x.id === id);
-                            return th ? (this.lang === 'en' ? th.en : th.zh) : id;
-                        }).join(' · ');
-                        info.textContent = `${names} (${data.boardSize || 24})`;
+                        if (isCustom) {
+                            info.textContent = `${this.t('mode_custom')} (${(data.customChars || []).length})`;
+                        } else {
+                            const names = (data.themes || []).map(id => {
+                                const th = THEMES.find(x => x.id === id);
+                                return th ? (this.lang === 'en' ? th.en : th.zh) : id;
+                            }).join(' · ');
+                            info.textContent = `${names} (${data.boardSize || 24})`;
+                        }
                     }
                 }
 
@@ -1532,9 +1602,62 @@
             async onConfigChange() {
                 if (!this.isHost || !this.wsState) return;
                 sfx.click();
+                const gameMode = document.getElementById('select-game-mode')?.value || 'themed';
                 const boardSize = parseInt(document.getElementById('select-board-size')?.value || '24', 10);
                 const maxLives = parseInt(document.getElementById('select-max-lives')?.value || '2', 10);
-                await this.publishState({ boardSize, maxLives });
+                await this.publishState({ gameMode, boardSize, maxLives });
+            }
+
+            renderCustomCharsList(list) {
+                const box = document.getElementById('custom-chars-list');
+                const cnt = document.getElementById('custom-chars-count');
+                const clearBtn = document.getElementById('btn-clear-custom-chars');
+                if (cnt) cnt.textContent = `${list.length} / 4+`;
+                if (clearBtn) clearBtn.classList.toggle('hidden', !this.isHost || list.length === 0);
+                if (!box) return;
+                box.innerHTML = '';
+                if (list.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'text-xs text-sky-200/75 py-2';
+                    empty.textContent = this.t('customEmptyHint');
+                    box.appendChild(empty);
+                    return;
+                }
+                list.forEach(name => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/45 text-xs sm:text-sm font-black text-white';
+                    chip.innerHTML = `<span>${this.escapeHtml(name)}</span><button type="button" class="rm-c text-rose-300 hover:text-white text-xs font-black">✕</button>`;
+                    chip.querySelector('.rm-c').onclick = () => this.removeCustomChar(name);
+                    box.appendChild(chip);
+                });
+            }
+
+            addCustomCharsFromInput() {
+                if (!this.roomData || this.roomData.status !== 'lobby') return;
+                const inp = document.getElementById('input-custom-char');
+                const raw = (inp?.value || '').trim();
+                if (!raw) return;
+                const names = raw.split(/[,，、;
+]+/).map(s => s.trim().slice(0, 18)).filter(Boolean);
+                if (names.length === 0) return;
+                sfx.click();
+                inp.value = '';
+                inp.focus();
+                if (this.isHost) this.handleRoomAction({ type: 'custom_add', names });
+                else this.publishAction({ type: 'custom_add', names });
+            }
+
+            removeCustomChar(name) {
+                if (!this.roomData || this.roomData.status !== 'lobby') return;
+                sfx.click();
+                if (this.isHost) this.handleRoomAction({ type: 'custom_remove', name });
+                else this.publishAction({ type: 'custom_remove', name });
+            }
+
+            clearCustomChars() {
+                if (!this.isHost || !this.wsState) return;
+                sfx.click();
+                this.publishState({ customChars: [] });
             }
 
             // ==================== 7. 網上即時抓取人物與頭像引擎 ====================
@@ -1744,10 +1867,31 @@
                 if (rBtn) rBtn.disabled = true;
 
                 try {
+                    const isCustom = (this.wsState.gameMode || 'themed') === 'custom';
                     const boardSize = this.wsState.boardSize || 24;
                     const maxLives = this.wsState.maxLives || 2;
-                    const cards = await this.buildBoardCharacters(this.wsState.themes, boardSize);
-                    if (cards.length < 4) throw new Error("抽取人物失敗，請重試");
+                    let cards = [];
+
+                    if (isCustom) {
+                        const rawNames = (this.wsState.customChars || []).filter(Boolean);
+                        if (rawNames.length < 4) {
+                            throw new Error(this.lang === 'en' ? "Add at least 4 custom characters!" : "請至少加入 4 個自訂角色才可開戰！");
+                        }
+                        cards = rawNames.map((name, idx) => ({
+                            id: `cust_${idx}`,
+                            zh: name,
+                            en: name,
+                            sub: '',
+                            img: '',
+                            emoji: '',
+                            textOnly: true,
+                            cat: 'custom',
+                            tags: name
+                        }));
+                    } else {
+                        cards = await this.buildBoardCharacters(this.wsState.themes, boardSize);
+                        if (cards.length < 4) throw new Error("抽取人物失敗，請重試");
+                    }
 
                     // 為兩位玩家各自隨機抽取一個秘密角色（不重複）
                     const shuffled = [...cards].sort(() => Math.random() - 0.5);
@@ -1790,13 +1934,19 @@
                 const mySecId = (data.secrets || {})[this.userId];
                 const myCard = cards.find(c => c.id === mySecId);
 
+                const imgWrap = document.getElementById('my-secret-img-wrap');
                 const imgEl = document.getElementById('my-secret-img');
-                if (myCard?.img) {
-                    imgEl.src = myCard.img;
-                    imgEl.classList.remove('hidden');
+                if (myCard?.textOnly) {
+                    imgWrap?.classList.add('hidden');
                 } else {
-                    imgEl.src = '';
-                    imgEl.classList.add('hidden');
+                    imgWrap?.classList.remove('hidden');
+                    if (myCard?.img) {
+                        imgEl.src = myCard.img;
+                        imgEl.classList.remove('hidden');
+                    } else {
+                        imgEl.src = '';
+                        imgEl.classList.add('hidden');
+                    }
                 }
                 document.getElementById('my-secret-name').textContent = this.secretHidden ? '???' : this.getCardName(myCard);
                 document.getElementById('my-secret-sub').textContent = this.secretHidden ? '' : (myCard?.sub || '');
@@ -1808,20 +1958,28 @@
                     const isElim = this.myEliminated.has(c.id);
                     const div = document.createElement('div');
                     div.setAttribute('data-card-id', c.id);
-                    div.className = `char-card relative rounded-2xl overflow-hidden bg-slate-900/80 border-2 border-white/15 hover:border-cyan-400/70 cursor-pointer flex flex-col ${isElim ? 'eliminated' : ''}`;
-                    div.innerHTML = `
-                        <div class="w-full aspect-square bg-slate-800 relative overflow-hidden flex items-center justify-center">
-                            ${c.img
-                                ? `<img src="${this.escapeHtml(c.img)}" alt="${this.escapeHtml(this.getCardName(c))}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">`
-                                : ''
-                            }
-                            <div class="${c.img ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-4xl bg-gradient-to-br from-indigo-900 to-slate-900">${this.escapeHtml(c.emoji || '🎭')}</div>
-                            <div class="elim-mark hidden absolute inset-0 bg-slate-950/65 items-center justify-center text-3xl font-black text-rose-400">✕</div>
-                        </div>
-                        <div class="px-1.5 py-1.5 text-center bg-slate-950/85">
-                            <div class="text-[11px] sm:text-xs font-black text-white truncate">${this.escapeHtml(this.getCardName(c))}</div>
-                        </div>
-                    `;
+                    if (c.textOnly) {
+                        div.className = `char-card relative rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-900/90 to-slate-900/95 border-2 border-fuchsia-400/35 hover:border-amber-400 cursor-pointer flex items-center justify-center min-h-[76px] sm:min-h-[88px] p-2 text-center ${isElim ? 'eliminated' : ''}`;
+                        div.innerHTML = `
+                            <div class="text-sm sm:text-base font-black text-white break-words leading-snug">${this.escapeHtml(this.getCardName(c))}</div>
+                            <div class="elim-mark hidden absolute inset-0 bg-slate-950/70 items-center justify-center text-3xl font-black text-rose-400">✕</div>
+                        `;
+                    } else {
+                        div.className = `char-card relative rounded-2xl overflow-hidden bg-slate-900/80 border-2 border-white/15 hover:border-cyan-400/70 cursor-pointer flex flex-col ${isElim ? 'eliminated' : ''}`;
+                        div.innerHTML = `
+                            <div class="w-full aspect-square bg-slate-800 relative overflow-hidden flex items-center justify-center">
+                                ${c.img
+                                    ? `<img src="${this.escapeHtml(c.img)}" alt="${this.escapeHtml(this.getCardName(c))}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">`
+                                    : ''
+                                }
+                                <div class="${c.img ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-4xl bg-gradient-to-br from-indigo-900 to-slate-900">${this.escapeHtml(c.emoji || '🎭')}</div>
+                                <div class="elim-mark hidden absolute inset-0 bg-slate-950/65 items-center justify-center text-3xl font-black text-rose-400">✕</div>
+                            </div>
+                            <div class="px-1.5 py-1.5 text-center bg-slate-950/85">
+                                <div class="text-[11px] sm:text-xs font-black text-white truncate">${this.escapeHtml(this.getCardName(c))}</div>
+                            </div>
+                        `;
+                    }
                     div.onclick = () => this.toggleEliminateCard(c.id);
                     grid.appendChild(div);
                 });
@@ -1957,13 +2115,18 @@
                 showList.forEach(c => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'rounded-2xl overflow-hidden bg-slate-900 border-2 border-white/15 hover:border-amber-400 transition flex flex-col text-center';
-                    btn.innerHTML = `
-                        <div class="w-full aspect-square bg-slate-800 flex items-center justify-center overflow-hidden">
-                            ${c.img ? `<img src="${this.escapeHtml(c.img)}" class="w-full h-full object-cover object-top">` : `<span class="text-3xl">${this.escapeHtml(c.emoji || '🎭')}</span>`}
-                        </div>
-                        <div class="p-1.5 text-xs font-black text-white truncate w-full">${this.escapeHtml(this.getCardName(c))}</div>
-                    `;
+                    if (c.textOnly) {
+                        btn.className = 'rounded-2xl bg-gradient-to-br from-indigo-900/90 to-slate-900 border-2 border-fuchsia-400/35 hover:border-amber-400 transition p-3 min-h-[72px] flex items-center justify-center text-center';
+                        btn.innerHTML = `<div class="text-sm font-black text-white break-words">${this.escapeHtml(this.getCardName(c))}</div>`;
+                    } else {
+                        btn.className = 'rounded-2xl overflow-hidden bg-slate-900 border-2 border-white/15 hover:border-amber-400 transition flex flex-col text-center';
+                        btn.innerHTML = `
+                            <div class="w-full aspect-square bg-slate-800 flex items-center justify-center overflow-hidden">
+                                ${c.img ? `<img src="${this.escapeHtml(c.img)}" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top">` : `<span class="text-3xl">${this.escapeHtml(c.emoji || '🎭')}</span>`}
+                            </div>
+                            <div class="p-1.5 text-xs font-black text-white truncate w-full">${this.escapeHtml(this.getCardName(c))}</div>
+                        `;
+                    }
                     btn.onclick = () => {
                         this.closeGuessModal();
                         this.submitFinalGuess(c.id);
@@ -1986,7 +2149,28 @@
             }
 
             async handleRoomAction(act) {
-                if (!this.isHost || !this.wsState || this.wsState.status !== 'playing') return;
+                if (!this.isHost || !this.wsState) return;
+
+                if (this.wsState.status === 'lobby') {
+                    if (act.type === 'custom_add' && Array.isArray(act.names)) {
+                        const cur = [...(this.wsState.customChars || [])];
+                        const seen = new Set(cur.map(x => x.toLowerCase()));
+                        act.names.forEach(n => {
+                            const clean = String(n || '').trim().slice(0, 18);
+                            if (clean && !seen.has(clean.toLowerCase()) && cur.length < 48) {
+                                seen.add(clean.toLowerCase());
+                                cur.push(clean);
+                            }
+                        });
+                        await this.publishState({ customChars: cur });
+                    } else if (act.type === 'custom_remove' && act.name) {
+                        const cur = (this.wsState.customChars || []).filter(x => x !== act.name);
+                        await this.publishState({ customChars: cur });
+                    }
+                    return;
+                }
+
+                if (this.wsState.status !== 'playing') return;
 
                 if (act.type === 'ask' && act.q) {
                     const qaLog = [...(this.wsState.qaLog || []), act.q];
@@ -2109,10 +2293,13 @@
                     const c = (data.cards || []).find(x => x.id === cid);
                     const box = document.createElement('div');
                     box.className = 'p-3.5 rounded-2xl bg-slate-900/70 border border-white/15 flex flex-col items-center';
-                    box.innerHTML = `
+                    box.innerHTML = c?.textOnly ? `
+                        <div class="text-xs font-bold text-sky-200 mb-2">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</div>
+                        <div class="px-4 py-3 rounded-2xl bg-gradient-to-br from-indigo-900 to-slate-900 border-2 border-amber-400/70 text-lg sm:text-xl font-black text-amber-300">${this.escapeHtml(this.getCardName(c))}</div>
+                    ` : `
                         <div class="text-xs font-bold text-sky-200 mb-2">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</div>
                         <div class="w-24 h-24 rounded-2xl overflow-hidden bg-slate-800 border-2 border-amber-400/70 mb-2 flex items-center justify-center">
-                            ${c?.img ? `<img src="${this.escapeHtml(c.img)}" class="w-full h-full object-cover object-top">` : `<span class="text-4xl">${this.escapeHtml(c?.emoji || '🎭')}</span>`}
+                            ${c?.img ? `<img src="${this.escapeHtml(c.img)}" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top">` : `<span class="text-4xl">${this.escapeHtml(c?.emoji || '🎭')}</span>`}
                         </div>
                         <div class="text-sm sm:text-base font-black text-amber-300">${this.escapeHtml(this.getCardName(c))}</div>
                     `;
