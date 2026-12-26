@@ -190,6 +190,94 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .animate-fade-in { animation: fadeSlideIn 0.25s ease forwards; }
+
+    /* ==================== RESPONSIVE GAME LAYOUT (PORTRAIT vs DESKTOP/LANDSCAPE) ==================== */
+    #playViewport {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      padding: 6px 8px;
+      gap: 6px;
+    }
+
+    /* Portrait / narrow mobile: unwrap panels so items stack cleanly in 100dvh */
+    #gameLeftPanel,
+    #gameRightPanel,
+    #rightTopSection {
+      display: contents;
+    }
+
+    #gameTopBar { order: 1; }
+    #hudPlayersWrap { order: 2; }
+    #challengeBanner { order: 3; }
+    #boardStage { order: 4; flex: 1 1 0%; min-height: 0; }
+    #rightBottomDock { order: 5; }
+    #desktopScoreLogWrap { display: none; }
+    #scoreLogSection { display: block; }
+    #btnMobileScrollLog { display: inline-flex; }
+
+    /* Desktop or Landscape (>= 900px, or landscape >= 768px): 2-Column Split, strictly 100dvh, NO page scroll */
+    @media (min-width: 900px), (orientation: landscape) and (min-width: 768px) {
+      #playViewport {
+        flex-direction: row;
+        padding: 10px 14px;
+        gap: 12px;
+      }
+
+      #gameLeftPanel {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 60%;
+        min-width: 0;
+        height: 100%;
+        gap: 8px;
+        order: 1;
+      }
+
+      #gameRightPanel {
+        display: flex;
+        flex-direction: column;
+        flex: 0 0 39%;
+        min-width: 340px;
+        max-width: 520px;
+        height: 100%;
+        gap: 10px;
+        order: 2;
+      }
+
+      #rightTopSection {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 0%;
+        min-height: 0;
+        gap: 8px;
+      }
+
+      #gameTopBar,
+      #hudPlayersWrap,
+      #challengeBanner,
+      #boardStage,
+      #rightBottomDock {
+        order: initial;
+      }
+
+      #desktopScoreLogWrap {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 0%;
+        min-height: 0;
+      }
+
+      #scoreLogSection {
+        display: none;
+      }
+
+      #btnMobileScrollLog {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -417,62 +505,65 @@
                   <span>⏱️ Optional Timer</span>
                 </label>
                 <label class="flex items-center gap-2 text-xs font-bold text-white cursor-pointer">
-                  <input id="optTimerEnabled" type="checkbox" onchange="hostUpdateSetting('timerEnabled', this.checked)" class="w-4 h-4 accent-amber-400 rounded" />
-                  <span>Enable Timer</span>
+                  <input id="optTimerEnabled" type="checkbox" onchange="hostUpdateSetting('timerEnabled', this.checked)" class="w-4 h-4 accent-purple-500 rounded" />
+                  Enable
                 </label>
               </div>
 
               <div id="timerInputsBox" class="hidden grid grid-cols-2 gap-2.5 pt-1">
                 <div>
-                  <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Seconds / Turn (0=∞)</label>
+                  <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Per Turn (sec, 0=∞)</label>
                   <input id="optTurnSeconds" type="number" min="0" max="600" value="60"
-                    onchange="hostUpdateSetting('turnSeconds', Math.max(0, Math.min(600, parseInt(this.value, 10) || 0)))"
-                    class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-amber-400 disabled:opacity-50" />
+                    onchange="hostUpdateSetting('turnSeconds', Math.max(0, parseInt(this.value, 10) || 0))"
+                    class="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-amber-400" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Total Mins / Player (0=∞)</label>
+                  <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Total / Player (min, 0=∞)</label>
                   <input id="optTotalMinutes" type="number" min="0" max="120" value="15"
-                    onchange="hostUpdateSetting('totalMinutes', Math.max(0, Math.min(120, parseInt(this.value, 10) || 0)))"
-                    class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-amber-400 disabled:opacity-50" />
+                    onchange="hostUpdateSetting('totalMinutes', Math.max(0, parseInt(this.value, 10) || 0))"
+                    class="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-amber-400" />
                 </div>
               </div>
 
-              <div id="lobbyTimerBadge" class="text-[11px] text-amber-200/90 font-medium">
+              <div id="lobbyTimerBadge" class="text-[11px] text-purple-200/80 font-medium">
                 Timer: Disabled (Unlimited time)
               </div>
             </div>
           </div>
 
-          <!-- PROMINENT START GAME BUTTON (Always visible & clickable for Host with 1-4 players) -->
           <div id="hostControls" class="pt-2">
-            <button id="btnStartGame" onclick="hostStartGame()" class="btn-3d w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-indigo-950 font-black text-base tracking-wide">
+            <button onclick="hostStartGame()" class="btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-indigo-950 font-black text-base tracking-wide">
               🚀 Start Scrabble Game
             </button>
           </div>
-          <p id="guestWaitText" class="hidden text-center text-xs text-purple-200/80 py-2 font-semibold">
-            ⏳ Waiting for Host to start the game...
+          <p id="guestWaitText" class="hidden text-center text-xs font-semibold text-purple-200/80 py-2">
+            Waiting for the Host to start the game...
           </p>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 3. GAME SCREEN (AUTO-FIT 100dvh + BELOW-THE-FOLD LOG) ==================== -->
+    <!-- ==================== 3. GAME SCREEN (AUTO-FIT 100dvh + DESKTOP 2-COL SPLIT) ==================== -->
     <section id="screenGame" class="hidden w-full flex flex-col animate-fade-in">
 
-      <!-- SECTION 1: FULL-VIEWPORT PLAY AREA (NO SCROLLING NEEDED TO PLAY) -->
-      <div id="playViewport" class="h-[100dvh] w-full flex flex-col overflow-hidden px-2 sm:px-4 py-1.5 gap-1.5">
+      <!-- SECTION 1: FULL-VIEWPORT PLAY AREA (NO PAGE SCROLL NEEDED TO PLAY) -->
+      <div id="playViewport">
 
-        <!-- 1A. Compact Top HUD -->
-        <div class="shrink-0 glass-card-dark rounded-2xl px-2.5 py-1.5 flex flex-col gap-1.5">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
+        <!-- LEFT PANEL (Desktop/Landscape: Utility Bar + Auto-Fit Board with Floating Zoom) -->
+        <div id="gameLeftPanel">
+          <!-- Slim Top Utility Bar -->
+          <div id="gameTopBar" class="shrink-0 glass-card-dark rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <button onclick="copyInviteLink()" class="px-2 py-1 rounded-lg bg-purple-600/40 hover:bg-purple-600/60 border border-purple-400/40 text-[11px] font-bold text-purple-100">
+              <button onclick="copyInviteLink()" class="px-2 py-1 rounded-lg bg-purple-600/40 hover:bg-purple-600/60 border border-purple-400/40 text-[11px] font-bold text-purple-100" title="Click to copy invite link">
                 🔑 <span id="hudRoomCode" class="font-mono text-amber-300">------</span>
               </button>
-              <span class="px-2 py-1 rounded-lg bg-white/10 text-[11px] font-bold text-amber-200">
+              <span class="px-2 py-1 rounded-lg bg-white/10 text-[11px] font-bold text-amber-200" title="Tiles remaining in bag">
                 🎒 <span id="bagCountText">100</span>
               </span>
-              <span id="gameModeBadge" class="hidden sm:inline-block px-2 py-1 rounded-lg bg-white/5 text-[11px] font-semibold text-purple-200">
+              <span id="hudCswBadge" class="hidden sm:inline-block px-2 py-1 rounded-lg bg-white/10 text-[11px] font-semibold text-emerald-200">
+                📚 CSW
+              </span>
+              <span id="gameModeBadge" class="hidden xl:inline-block px-2 py-1 rounded-lg bg-white/5 text-[11px] font-semibold text-purple-200">
                 Auto-Validate
               </span>
               <span id="hudTimerStatus" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-[11px] font-mono font-bold text-amber-200">
@@ -484,7 +575,7 @@
               <button id="btnPauseTimer" onclick="hostTogglePauseTimer()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/30 hover:bg-amber-500/50 border border-amber-400/40 text-[11px] font-bold text-amber-100">
                 ⏸ Pause
               </button>
-              <button onclick="scrollToScoreSection()" class="px-2.5 py-1 rounded-lg bg-indigo-500/40 hover:bg-indigo-500/60 border border-indigo-400/40 text-[11px] font-bold text-white">
+              <button id="btnMobileScrollLog" onclick="scrollToScoreSection()" class="px-2.5 py-1 rounded-lg bg-indigo-500/40 hover:bg-indigo-500/60 border border-indigo-400/40 text-[11px] font-bold text-white">
                 ↓ Score & Log
               </button>
               <button onclick="toggleSound()" id="hudSoundBtn" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs" title="Toggle Sound">🔊</button>
@@ -492,49 +583,84 @@
             </div>
           </div>
 
-          <!-- Compact Player Score & Clock Strip -->
-          <div id="hudPlayersStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
-        </div>
+          <!-- Auto-Fitting Board Stage with Floating Zoom Controls -->
+          <div id="boardStage" class="flex-1 min-h-0 relative glass-card rounded-2xl overflow-auto flex items-center justify-center p-1.5">
+            <div id="scrabbleBoard" class="board-grid"></div>
 
-        <!-- 1B. Compact Inline Challenge Banner -->
-        <div id="challengeBanner" class="hidden shrink-0 glass-card rounded-xl px-3 py-1.5 border-amber-400/50 bg-amber-500/15 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 text-xs truncate">
-            <span>⚔️</span>
-            <span id="challengeBannerText" class="font-semibold text-amber-100 truncate">Last play can be challenged!</span>
+            <!-- Floating Compact Zoom Controls (Bottom-Right) -->
+            <div class="absolute bottom-2 right-2 z-20 flex items-center gap-1 p-1 rounded-xl bg-indigo-950/85 backdrop-blur-md border border-white/15 shadow-lg">
+              <button onclick="adjustZoom(-0.15)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-xs text-white" title="Zoom Out">−</button>
+              <button onclick="setFitZoom()" id="zoomReadout" class="px-2 h-6 rounded-lg bg-white/10 hover:bg-white/20 font-mono text-[10px] font-bold text-amber-200" title="Auto Fit">Fit</button>
+              <button onclick="adjustZoom(0.15)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-xs text-white" title="Zoom In">+</button>
+            </div>
           </div>
-          <button id="btnChallengePlay" onclick="triggerChallenge()" class="btn-3d shrink-0 px-3 py-1 rounded-lg bg-amber-400 text-indigo-950 font-extrabold text-[11px]">
-            ⚔️ Challenge!
-          </button>
         </div>
 
-        <!-- 1C. Auto-Fitting Board Stage -->
-        <div id="boardStage" class="flex-1 min-h-0 relative glass-card rounded-2xl overflow-auto flex items-center justify-center p-1.5">
-          <div id="scrabbleBoard" class="board-grid"></div>
-        </div>
+        <!-- RIGHT PANEL (Desktop/Landscape: Top = Players + Score Log; Bottom = Rack + Actions) -->
+        <div id="gameRightPanel">
+          <!-- RIGHT TOP SECTION: Players + Challenge Banner + Inline Score Log -->
+          <div id="rightTopSection">
+            <!-- Compact Player Score & Clock Strip -->
+            <div id="hudPlayersWrap" class="shrink-0 glass-card-dark rounded-2xl p-2">
+              <div id="hudPlayersStrip" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
 
-        <!-- 1D. Compact Bottom Control Dock -->
-        <div class="shrink-0 glass-card-dark rounded-2xl px-2.5 py-2 flex flex-col gap-1.5">
-          <!-- Top mini-row: Move preview + Zoom controls -->
-          <div class="flex items-center justify-between gap-2">
-            <div id="liveMovePreview" class="text-[11px] sm:text-xs font-semibold text-purple-200 truncate">
+            <!-- Compact Inline Challenge Banner -->
+            <div id="challengeBanner" class="hidden shrink-0 glass-card rounded-xl px-3 py-1.5 border-amber-400/50 bg-amber-500/15 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs truncate">
+                <span>⚔️</span>
+                <span id="challengeBannerText" class="font-semibold text-amber-100 truncate">Last play can be challenged!</span>
+              </div>
+              <button id="btnChallengePlay" onclick="triggerChallenge()" class="btn-3d shrink-0 px-3 py-1 rounded-lg bg-amber-400 text-indigo-950 font-extrabold text-[11px]">
+                ⚔️ Challenge!
+              </button>
+            </div>
+
+            <!-- Desktop/Landscape Inline Scrollable Score & Word Log -->
+            <div id="desktopScoreLogWrap" class="glass-card rounded-2xl p-3 overflow-hidden">
+              <div class="shrink-0 flex items-center justify-between pb-2 mb-1.5 border-b border-white/10">
+                <h3 class="font-extrabold text-xs uppercase tracking-wider text-purple-200 flex items-center gap-1.5">
+                  <span>📊</span> Score & Word Log
+                </h3>
+                <span class="text-[10px] text-purple-300/75 font-semibold">Latest First</span>
+              </div>
+              <div class="flex-1 min-h-0 overflow-y-auto pr-1">
+                <table class="w-full text-left text-[11px] border-collapse">
+                  <thead class="sticky top-0 bg-[#191038]/95 backdrop-blur-sm z-10">
+                    <tr class="border-b border-white/15 text-purple-200/80 text-[10px] uppercase">
+                      <th class="py-1.5 pr-1.5">Player</th>
+                      <th class="py-1.5 pr-1.5">Words / Action</th>
+                      <th class="py-1.5 pr-1.5 text-right">Pts</th>
+                      <th class="py-1.5 pr-1.5 text-right">Total</th>
+                      <th class="py-1.5 text-right">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody id="desktopMoveHistoryBody" class="divide-y divide-white/10">
+                    <tr>
+                      <td colspan="5" class="py-5 text-center text-purple-300/60 italic">No moves yet. Place the first word on ★!</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT BOTTOM SECTION: Available Letter Rack + Action Buttons -->
+          <div id="rightBottomDock" class="shrink-0 glass-card-dark rounded-2xl px-3 py-2.5 flex flex-col gap-2">
+            <!-- Live Move Preview -->
+            <div id="liveMovePreview" class="text-[11px] sm:text-xs font-semibold text-purple-200 truncate text-center">
               Drag tiles or tap tile → tap square
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button onclick="adjustZoom(-0.15)" class="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 font-bold text-xs" title="Zoom Out">−</button>
-              <button onclick="setFitZoom()" id="zoomReadout" class="px-2 h-6 rounded-md bg-white/10 hover:bg-white/20 font-mono text-[10px] font-bold" title="Auto Fit">Fit</button>
-              <button onclick="adjustZoom(0.15)" class="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 font-bold text-xs" title="Zoom In">+</button>
-            </div>
-          </div>
 
-          <!-- Rack + Action Buttons -->
-          <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
-            <div id="playerRack" class="flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1 rounded-xl bg-black/40 border border-white/10 min-h-[52px]"
+            <!-- Letter Rack -->
+            <div id="playerRack" class="flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-black/40 border border-white/10 min-h-[54px]"
               ondragover="event.preventDefault()" ondrop="handleDropOnRack(event)">
             </div>
 
+            <!-- Action Buttons -->
             <div class="flex flex-wrap items-center justify-center gap-1.5">
               <button id="btnPlayWord" onclick="submitPlay()" class="btn-3d px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-indigo-950 font-black text-xs">
-                ✅ Play <span id="previewScoreBadge" class="hidden ml-0.5 px-1 py-0.5 rounded bg-indigo-950/20 text-indigo-950">+0</span>
+                ✅ Submit Play <span id="previewScoreBadge" class="hidden ml-0.5 px-1 py-0.5 rounded bg-indigo-950/20 text-indigo-950">+0</span>
               </button>
               <button id="btnRecall" onclick="recallTentativeTiles()" class="btn-3d px-2.5 py-2 rounded-xl bg-indigo-500 text-white font-bold text-xs">
                 ↩ Recall
@@ -556,7 +682,7 @@
         </div>
       </div>
 
-      <!-- SECTION 2: BELOW-THE-FOLD SCOREBOARD & WORD HISTORY (SCROLL DOWN TO VIEW) -->
+      <!-- SECTION 2: BELOW-THE-FOLD SCOREBOARD & WORD HISTORY (PORTRAIT MOBILE ONLY) -->
       <div id="scoreLogSection" class="w-full max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-5">
         <div class="flex items-center justify-between">
           <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
@@ -742,43 +868,89 @@
       { l: 'Y', c: 2, p: 4 }, { l: 'Z', c: 1, p: 10 }, { l: '?', c: 2, p: 0 }
     ];
 
+    const LETTER_VALUES = TILE_DIST.reduce((acc, item) => {
+      acc[item.l] = item.p;
+      return acc;
+    }, {});
+
+    function safeNum(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function getTilePoints(tile) {
+      if (!tile || tile.isBlank || tile.letter === '?') return 0;
+      if (tile.points !== undefined && tile.points !== null && Number.isFinite(Number(tile.points))) {
+        return safeNum(tile.points);
+      }
+      const ch = String(tile.letter || tile.assignedLetter || '').toUpperCase();
+      return safeNum(LETTER_VALUES[ch] ?? 0);
+    }
+
+    function sanitizeRoomState(state) {
+      if (!state) return state;
+      if (Array.isArray(state.players)) {
+        state.players.forEach(p => {
+          p.score = safeNum(p.score);
+          p.turnsPlayed = safeNum(p.turnsPlayed);
+          p.wordsFormed = safeNum(p.wordsFormed);
+          p.bestPlay = safeNum(p.bestPlay);
+          p.remainingTotalSec = safeNum(p.remainingTotalSec);
+          if (!Array.isArray(p.rack)) p.rack = [];
+        });
+      }
+      if (Array.isArray(state.history)) {
+        state.history.forEach(h => {
+          h.delta = safeNum(h.delta);
+          h.runningTotal = safeNum(h.runningTotal);
+          h.durationSec = safeNum(h.durationSec);
+          if (Array.isArray(h.wordsDetail)) {
+            h.wordsDetail.forEach(w => { w.score = safeNum(w.score); });
+          }
+        });
+      }
+      return state;
+    }
+
     /* =========================================================================
-       2. GLOBAL STATE
+       2. GLOBAL APPLICATION STATE
        ========================================================================= */
-    let cswDict = new Set();
-    let cswLoaded = false;
-
-    let soundEnabled = true;
-    let audioCtx = null;
-
-    let myId = localStorage.getItem('scrabble_uid') || ('u_' + Math.random().toString(36).slice(2, 10));
-    localStorage.setItem('scrabble_uid', myId);
+    let myId = localStorage.getItem('scrabble_id');
+    if (!myId) {
+      myId = 'p_' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('scrabble_id', myId);
+    }
     let myNickname = localStorage.getItem('scrabble_nick') || '';
     let myAvatar = localStorage.getItem('scrabble_avatar') || AVATARS[0];
 
-    // MQTT & Room State
     let mqttClient = null;
-    let isLocalMode = false;
     let isHost = false;
+    let isLocalMode = false;
     let roomCode = null;
     let roomPassword = '';
     let roomState = null;
 
-    // Local Gameplay UI State
-    let boardZoom = 1.0;
-    let boardZoomMode = 'fit'; // 'fit' | 'custom'
-    let fitCellSize = 32;
-    let boardResizeObserver = null;
-    let hostTimerInterval = null;
+    let cswDict = new Set(FALLBACK_WORDS);
+    let cswLoaded = false;
+
     let tentativePlacements = [];
     let selectedRackTileId = null;
     let pendingBlankPlacement = null;
     let swapSelectedIds = new Set();
+
+    let boardZoomMode = 'fit';
+    let boardZoom = 1.0;
+    let fitCellSize = 32;
+    let boardResizeObserver = null;
+    let hostTimerInterval = null;
     let confirmCallback = null;
 
     /* =========================================================================
-       3. WEB AUDIO SYNTHESIZED SFX
+       3. WEB AUDIO SOUND EFFECTS
        ========================================================================= */
+    let soundEnabled = true;
+    let audioCtx = null;
+
     function initAudio() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -868,6 +1040,8 @@
             cswDict = set;
             cswLoaded = true;
             statusText.textContent = `📚 CSW: ${set.size.toLocaleString()} words`;
+            const hudBadge = document.getElementById('hudCswBadge');
+            if (hudBadge) hudBadge.textContent = `📚 CSW (${Math.round(set.size / 1000)}k)`;
             return;
           }
         } catch (err) {
@@ -878,6 +1052,8 @@
       cswDict = new Set(FALLBACK_WORDS);
       cswLoaded = false;
       statusText.textContent = `⚠️ Offline Dict (${cswDict.size} words)`;
+      const hudBadge = document.getElementById('hudCswBadge');
+      if (hudBadge) hudBadge.textContent = `⚠️ Offline Dict`;
       retryBtn.classList.remove('hidden');
     }
 
@@ -1401,7 +1577,7 @@
               leaveRoomNow();
             }
           } else if (topic === topicFor(roomCode, 'state')) {
-            roomState = data;
+            roomState = sanitizeRoomState(data);
             if (!roomState.players.some(p => p.id === myId)) return;
 
             document.getElementById('headerRoomBadge').classList.remove('hidden');
@@ -1836,22 +2012,22 @@
         while (getTile(r, c)) {
           const t = getTile(r, c);
           const isNew = placedMap.has(`${r},${c}`);
-          word += (t.assignedLetter || t.letter).toUpperCase();
+          word += (t.assignedLetter || t.letter || '').toUpperCase();
 
-          let pts = t.isBlank ? 0 : t.points;
+          let pts = getTilePoints(t);
           if (isNew) {
-            const b = bonusMap[r][c];
+            const b = (bonusMap[r] && bonusMap[r][c]) || '';
             if (b === 'DL') pts *= 2;
             else if (b === 'TL') pts *= 3;
             else if (b === 'DW' || b === 'STAR') wordMult *= 2;
             else if (b === 'TW') wordMult *= 3;
           }
-          wordScore += pts;
+          wordScore += safeNum(pts);
           cells.push(`${r},${c}`);
           r += dr;
           c += dc;
         }
-        return { word, score: wordScore * wordMult, cells };
+        return { word, score: safeNum(wordScore * wordMult), cells };
       };
 
       const words = [];
@@ -1879,14 +2055,15 @@
 
       if (words.length === 0) return { valid: false, error: 'Placement must form at least one 2+ letter word.' };
 
-      let totalScore = words.reduce((sum, w) => sum + w.score, 0);
+      let totalScore = words.reduce((sum, w) => sum + safeNum(w.score), 0);
       const bingo = placements.length === 7;
       if (bingo) totalScore += 50;
+      totalScore = safeNum(totalScore);
 
       return {
         valid: true,
         words: words.map(w => w.word),
-        wordsDetail: words.map(w => ({ word: w.word, score: w.score })),
+        wordsDetail: words.map(w => ({ word: w.word, score: safeNum(w.score) })),
         score: totalScore,
         bingo
       };
@@ -1903,7 +2080,35 @@
         return;
       }
 
-      const evalRes = evaluatePlacement(roomState.board, roomState.settings.boardSize, placements);
+      if (!Array.isArray(placements) || placements.length === 0) {
+        sendPrivateError(senderId, 'Place at least one tile on the board.');
+        return;
+      }
+
+      // Resolve authoritative tile data from rack BEFORE scoring so points & isBlank are ALWAYS defined
+      const rackCopy = [...activePlayer.rack];
+      const enrichedPlacements = [];
+      for (const p of placements) {
+        const idx = rackCopy.findIndex(t => t.id === p.tileId);
+        if (idx === -1) {
+          sendPrivateError(senderId, 'Tile mismatch with your rack.');
+          return;
+        }
+        const [tile] = rackCopy.splice(idx, 1);
+        enrichedPlacements.push({
+          ...tile,
+          r: safeNum(p.r),
+          c: safeNum(p.c),
+          tileId: tile.id,
+          points: getTilePoints(tile),
+          isBlank: !!tile.isBlank || tile.letter === '?',
+          assignedLetter: (tile.isBlank || tile.letter === '?')
+            ? String(p.assignedLetter || 'A').toUpperCase()
+            : String(tile.letter || '').toUpperCase()
+        });
+      }
+
+      const evalRes = evaluatePlacement(roomState.board, roomState.settings.boardSize, enrichedPlacements);
       if (!evalRes.valid) {
         sendPrivateError(senderId, evalRes.error);
         return;
@@ -1917,46 +2122,36 @@
         }
       }
 
-      const rackCopy = [...activePlayer.rack];
-      const usedTiles = [];
-      for (const p of placements) {
-        const idx = rackCopy.findIndex(t => t.id === p.tileId);
-        if (idx === -1) {
-          sendPrivateError(senderId, 'Tile mismatch with your rack.');
-          return;
-        }
-        const [tile] = rackCopy.splice(idx, 1);
-        usedTiles.push({
-          ...tile, r: p.r, c: p.c,
-          assignedLetter: tile.isBlank ? (p.assignedLetter || 'A') : tile.letter
-        });
-      }
-
-      usedTiles.forEach(t => {
+      enrichedPlacements.forEach(t => {
         roomState.board[t.r][t.c] = {
-          id: t.id, letter: t.letter, assignedLetter: t.assignedLetter, points: t.points, isBlank: t.isBlank
+          id: t.id,
+          letter: t.letter,
+          assignedLetter: t.assignedLetter,
+          points: getTilePoints(t),
+          isBlank: !!t.isBlank
         };
       });
 
-      const drawn = drawTiles(roomState.bag, usedTiles.length);
+      const moveScore = safeNum(evalRes.score);
+      const drawn = drawTiles(roomState.bag, enrichedPlacements.length);
       activePlayer.rack = [...rackCopy, ...drawn];
-      activePlayer.score += evalRes.score;
-      activePlayer.turnsPlayed = (activePlayer.turnsPlayed || 0) + 1;
-      activePlayer.wordsFormed = (activePlayer.wordsFormed || 0) + evalRes.words.length;
-      if (evalRes.score > (activePlayer.bestPlay || 0)) activePlayer.bestPlay = evalRes.score;
+      activePlayer.score = safeNum(activePlayer.score) + moveScore;
+      activePlayer.turnsPlayed = safeNum(activePlayer.turnsPlayed) + 1;
+      activePlayer.wordsFormed = safeNum(activePlayer.wordsFormed) + evalRes.words.length;
+      if (moveScore > safeNum(activePlayer.bestPlay)) activePlayer.bestPlay = moveScore;
       roomState.consecutivePasses = 0;
 
       const durationSec = Math.max(1, Math.round((Date.now() - (roomState.turnStartedAt || Date.now())) / 1000));
-      roomState.moveCounter = (roomState.moveCounter || 0) + 1;
+      roomState.moveCounter = safeNum(roomState.moveCounter) + 1;
 
       roomState.lastPlay = {
         playerId: activePlayer.id,
         playerName: activePlayer.name,
         words: evalRes.words,
         wordsDetail: evalRes.wordsDetail,
-        score: evalRes.score,
+        score: moveScore,
         bingo: evalRes.bingo,
-        placedTiles: usedTiles,
+        placedTiles: enrichedPlacements,
         drawnTileIds: drawn.map(d => d.id),
         challengeable: roomState.settings.validationMode === 'challenge'
       };
@@ -1969,8 +2164,8 @@
         action: 'PLAY',
         wordsDetail: evalRes.wordsDetail,
         bingo: evalRes.bingo,
-        delta: evalRes.score,
-        runningTotal: activePlayer.score,
+        delta: moveScore,
+        runningTotal: safeNum(activePlayer.score),
         durationSec,
         timeStr: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       });
@@ -2095,7 +2290,7 @@
           kept.push({ id: pt.id, letter: pt.letter, points: pt.points, isBlank: pt.isBlank });
         });
         offender.rack = kept;
-        offender.score = Math.max(0, offender.score - lp.score);
+        offender.score = Math.max(0, safeNum(offender.score) - safeNum(lp.score));
 
         roomState.history.unshift({
           moveNum: roomState.moveCounter,
@@ -2105,8 +2300,8 @@
           action: 'CHALLENGE WON',
           wordsDetail: invalidWords.map(w => ({ word: w + ' ✕', score: 0 })),
           bingo: false,
-          delta: -lp.score,
-          runningTotal: offender.score,
+          delta: -safeNum(lp.score),
+          runningTotal: safeNum(offender.score),
           durationSec: 0,
           timeStr: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         });
@@ -2141,14 +2336,14 @@
 
       let totalUnplayed = 0;
       roomState.players.forEach(p => {
-        const unplayedSum = p.rack.reduce((s, t) => s + t.points, 0);
-        p.score -= unplayedSum;
-        totalUnplayed += unplayedSum;
+        const unplayedSum = p.rack.reduce((s, t) => s + getTilePoints(t), 0);
+        p.score = safeNum(p.score) - safeNum(unplayedSum);
+        totalUnplayed += safeNum(unplayedSum);
       });
 
       if (finisherId) {
         const finisher = roomState.players.find(p => p.id === finisherId);
-        if (finisher) finisher.score += totalUnplayed;
+        if (finisher) finisher.score = safeNum(finisher.score) + safeNum(totalUnplayed);
       }
 
       publishRoomState();
@@ -2225,7 +2420,7 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${clockHtml}
-            <span class="font-mono text-xs sm:text-sm font-black text-amber-300">${p.score}</span>
+            <span class="font-mono text-xs sm:text-sm font-black text-amber-300">${safeNum(p.score)}</span>
           </div>
         `;
         strip.appendChild(card);
@@ -2633,69 +2828,89 @@
 
     function renderScoreboard() {
       const tbody = document.getElementById('scoreboardTableBody');
-      if (!tbody) return;
-      tbody.innerHTML = '';
-
-      const sorted = [...roomState.players].sort((a, b) => b.score - a.score);
-      const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+      if (!tbody || !roomState) return;
       const tEnabled = !!roomState.settings.timerEnabled && (roomState.settings.totalMinutes || 0) > 0;
+      const sorted = [...roomState.players].sort((a, b) => safeNum(b.score) - safeNum(a.score));
+      const medals = ['🥇', '🥈', '🥉', '4'];
 
-      sorted.forEach((p, i) => {
-        const isActive = roomState.players[roomState.turnIndex]?.id === p.id;
+      tbody.innerHTML = '';
+      sorted.forEach((p, idx) => {
         const tr = document.createElement('tr');
-        tr.className = isActive ? 'bg-amber-400/10' : '';
+        tr.className = idx === 0 ? 'bg-amber-400/10' : '';
         tr.innerHTML = `
-          <td class="py-2.5 pr-3 font-bold">${medals[i] || (i + 1)}</td>
-          <td class="py-2.5 pr-3 font-bold text-white">
-            <span class="mr-1.5">${p.avatar}</span>${escapeHtml(p.name)}
-            ${isActive ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200">TURN</span>' : ''}
-          </td>
-          <td class="py-2.5 pr-3 text-center text-purple-200">${p.turnsPlayed || 0}</td>
-          <td class="py-2.5 pr-3 text-center text-purple-200">${p.wordsFormed || 0}</td>
-          <td class="py-2.5 pr-3 text-center text-emerald-300 font-mono font-bold">${p.bestPlay || 0}</td>
+          <td class="py-2.5 pr-3 font-bold">${medals[idx] || (idx + 1)}</td>
+          <td class="py-2.5 pr-3 font-bold text-white whitespace-nowrap">${p.avatar} ${escapeHtml(p.name)}</td>
+          <td class="py-2.5 pr-3 text-center text-purple-200">${safeNum(p.turnsPlayed)}</td>
+          <td class="py-2.5 pr-3 text-center text-purple-200">${safeNum(p.wordsFormed)}</td>
+          <td class="py-2.5 pr-3 text-center text-emerald-300 font-mono font-bold">${safeNum(p.bestPlay)}</td>
           <td class="py-2.5 pr-3 text-center font-mono text-amber-200">${tEnabled ? formatClockMMSS(p.remainingTotalSec) : '∞'}</td>
-          <td class="py-2.5 text-right font-mono text-base font-black text-amber-300">${p.score}</td>
+          <td class="py-2.5 text-right font-mono text-base font-black text-amber-300">${safeNum(p.score)}</td>
         `;
         tbody.appendChild(tr);
       });
     }
 
     function renderHistory() {
-      const tbody = document.getElementById('moveHistoryTableBody');
-      if (!tbody) return;
-      if (!roomState.history || roomState.history.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-purple-300/60 italic">No moves yet. Place the first word on ★!</td></tr>';
+      const mobileTbody = document.getElementById('moveHistoryTableBody');
+      const desktopTbody = document.getElementById('desktopMoveHistoryBody');
+      const hasHistory = roomState.history && roomState.history.length > 0;
+
+      if (!hasHistory) {
+        if (mobileTbody) {
+          mobileTbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-purple-300/60 italic">No moves yet. Place the first word on ★!</td></tr>';
+        }
+        if (desktopTbody) {
+          desktopTbody.innerHTML = '<tr><td colspan="5" class="py-5 text-center text-purple-300/60 italic">No moves yet. Place the first word on ★!</td></tr>';
+        }
         return;
       }
 
-      tbody.innerHTML = '';
+      if (mobileTbody) mobileTbody.innerHTML = '';
+      if (desktopTbody) desktopTbody.innerHTML = '';
+
       roomState.history.forEach(item => {
-        const tr = document.createElement('tr');
+        const deltaVal = safeNum(item.delta);
+        const totalVal = safeNum(item.runningTotal);
         const wordsHtml = (item.wordsDetail && item.wordsDetail.length > 0)
           ? item.wordsDetail.map(w =>
-              `<span class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-white/10 font-mono text-[11px] font-bold text-white">${escapeHtml(w.word)}${w.score ? ` (${w.score})` : ''}</span>`
-            ).join('') + (item.bingo ? '<span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-indigo-950 font-black text-[10px]">BINGO +50</span>' : '')
-          : '<span class="text-purple-300/50">—</span>';
+              `<span class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-white">${escapeHtml(w.word)}${safeNum(w.score) ? ` (${safeNum(w.score)})` : ''}</span>`
+            ).join('') + (item.bingo ? '<span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-indigo-950 font-black text-[9px]">BINGO +50</span>' : '')
+          : `<span class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold text-purple-200">${escapeHtml(item.action || 'PASS')}</span>`;
 
-        const deltaCls = item.delta > 0 ? 'text-emerald-300' : item.delta < 0 ? 'text-rose-300' : 'text-purple-300/70';
-        const deltaTxt = item.delta > 0 ? `+${item.delta}` : `${item.delta}`;
+        const deltaCls = deltaVal > 0 ? 'text-emerald-300' : deltaVal < 0 ? 'text-rose-300' : 'text-purple-300/70';
+        const deltaTxt = deltaVal > 0 ? `+${deltaVal}` : `${deltaVal}`;
 
-        tr.innerHTML = `
-          <td class="py-2 pr-2 font-mono text-purple-300/75">${item.moveNum || '—'}</td>
-          <td class="py-2 pr-3 font-semibold text-white whitespace-nowrap">${item.playerAvatar || ''} ${escapeHtml(item.playerName || '')}</td>
-          <td class="py-2 pr-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold text-purple-100">${escapeHtml(item.action || 'PLAY')}</span></td>
-          <td class="py-2 pr-3">${wordsHtml}</td>
-          <td class="py-2 pr-3 text-right font-mono font-bold ${deltaCls}">${deltaTxt}</td>
-          <td class="py-2 pr-3 text-right font-mono font-black text-amber-300">${item.runningTotal ?? 0}</td>
-          <td class="py-2 text-right font-mono text-[11px] text-purple-300/75 whitespace-nowrap">${item.timeStr || ''}${item.durationSec ? ` (${item.durationSec}s)` : ''}</td>
-        `;
-        tbody.appendChild(tr);
+        if (mobileTbody) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="py-2 pr-2 font-mono text-purple-300/75">${item.moveNum || '—'}</td>
+            <td class="py-2 pr-3 font-semibold text-white whitespace-nowrap">${item.playerAvatar || ''} ${escapeHtml(item.playerName || '')}</td>
+            <td class="py-2 pr-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-bold text-purple-100">${escapeHtml(item.action || 'PLAY')}</span></td>
+            <td class="py-2 pr-3">${wordsHtml}</td>
+            <td class="py-2 pr-3 text-right font-mono font-bold ${deltaCls}">${deltaTxt}</td>
+            <td class="py-2 pr-3 text-right font-mono font-black text-amber-300">${totalVal}</td>
+            <td class="py-2 text-right font-mono text-[11px] text-purple-300/75 whitespace-nowrap">${item.timeStr || ''}${safeNum(item.durationSec) ? ` (${safeNum(item.durationSec)}s)` : ''}</td>
+          `;
+          mobileTbody.appendChild(tr);
+        }
+
+        if (desktopTbody) {
+          const trD = document.createElement('tr');
+          trD.innerHTML = `
+            <td class="py-1.5 pr-1.5 font-semibold text-white whitespace-nowrap">${item.playerAvatar || ''} ${escapeHtml(item.playerName || '')}</td>
+            <td class="py-1.5 pr-1.5">${wordsHtml}</td>
+            <td class="py-1.5 pr-1.5 text-right font-mono font-bold ${deltaCls}">${deltaTxt}</td>
+            <td class="py-1.5 pr-1.5 text-right font-mono font-black text-amber-300">${totalVal}</td>
+            <td class="py-1.5 text-right font-mono text-[10px] text-purple-300/75 whitespace-nowrap">${safeNum(item.durationSec) ? `${safeNum(item.durationSec)}s` : (item.timeStr || '—')}</td>
+          `;
+          desktopTbody.appendChild(trD);
+        }
       });
     }
 
     function renderResults() {
       document.getElementById('resultsReasonText').textContent = roomState.endReason || 'Match complete!';
-      const sorted = [...roomState.players].sort((a, b) => b.score - a.score);
+      const sorted = [...roomState.players].sort((a, b) => safeNum(b.score) - safeNum(a.score));
       const medals = ['🥇', '🥈', '🥉', '🎖️'];
       const list = document.getElementById('resultsList');
       list.innerHTML = '';
@@ -2711,7 +2926,7 @@
             <span class="text-2xl">${p.avatar}</span>
             <span class="font-extrabold text-base text-white">${escapeHtml(p.name)}</span>
           </div>
-          <span class="font-mono text-2xl font-black text-amber-300">${p.score} pts</span>
+          <span class="font-mono text-2xl font-black text-amber-300">${safeNum(p.score)} pts</span>
         `;
         list.appendChild(row);
       });
