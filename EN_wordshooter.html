@@ -1,0 +1,3110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Houyi Word Archer - Multiplayer Starry Sky Typing Arena</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load MQTT.js for encrypted WebSocket multiplayer -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <!-- Load Google Fonts (Fredoka + Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* Responsive visual viewport & orb scaling variables */
+        :root {
+            --vvh: 100dvh;
+            --vvw: 100vw;
+            --vv-top: 0px;
+            --orb-scale: 1;
+        }
+
+        /* Base typography and deep starry night background */
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(ellipse at 20% 10%, #1d1b4b 0%, #0d102c 48%, #050614 100%);
+            min-height: 100dvh;
+            color: #ffffff;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body.in-game-view {
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Prevent iOS Safari auto-zoom on focus (minimum 16px font-size) */
+        input[type="text"],
+        input[type="number"],
+        input[type="password"],
+        select {
+            font-size: 16px !important;
+        }
+
+        .font-display {
+            font-family: 'Fredoka', 'Inter', system-ui, sans-serif;
+        }
+
+        /* Glassmorphism cards */
+        .glass-card {
+            background: rgba(15, 23, 42, 0.58);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        }
+
+        /* 3D tactile game button */
+        .btn-3d {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-3d:hover:not(:disabled) {
+            filter: brightness(1.07);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-3d:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Animations */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.94) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3.2s ease-in-out infinite;
+        }
+
+        /* Custom scrollbars */
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+
+        /* ==================== Celestial Word Orbs ==================== */
+        .celestial-orb {
+            position: absolute;
+            min-width: 96px;
+            height: 62px;
+            padding: 0 20px;
+            transform: translate(-50%, -50%) scale(var(--orb-scale, 1));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            pointer-events: none;
+            animation: orbAppear 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+                       orbFloat 3.6s ease-in-out 0.38s infinite;
+            z-index: 15;
+            transition: left 0.22s ease-out, top 0.22s ease-out, filter 0.15s ease;
+        }
+
+        @keyframes orbFloat {
+            0%, 100% { transform: translate(-50%, -50%) translateY(0px) scale(var(--orb-scale, 1)); }
+            50% { transform: translate(-50%, -50%) translateY(-6px) scale(calc(var(--orb-scale, 1) * 1.03)); }
+        }
+
+        @keyframes orbAppear {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.28); }
+            70% { opacity: 1; transform: translate(-50%, -50%) scale(calc(var(--orb-scale, 1) * 1.1)); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(var(--orb-scale, 1)); }
+        }
+
+        .celestial-core {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 92px;
+            height: 54px;
+            padding: 0 18px;
+            border-radius: 9999px;
+            box-shadow: 0 0 24px var(--orb-glow, rgba(251, 146, 60, 0.7)),
+                        inset 0 2px 8px rgba(255, 255, 255, 0.45);
+            background: var(--orb-bg);
+            border: 2px solid var(--orb-border, rgba(254, 240, 138, 0.75));
+        }
+
+        .celestial-corona {
+            position: absolute;
+            inset: -8px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, var(--orb-glow, rgba(251, 146, 60, 0.45)) 0%, transparent 72%);
+            opacity: 0.75;
+            pointer-events: none;
+            animation: coronaPulse 2.4s ease-in-out infinite;
+        }
+
+        @keyframes coronaPulse {
+            0%, 100% { transform: scale(1); opacity: 0.65; }
+            50% { transform: scale(1.12); opacity: 0.95; }
+        }
+
+        .celestial-ring {
+            position: absolute;
+            inset: -5px -12px;
+            border-radius: 9999px;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            transform: rotate(-8deg);
+            pointer-events: none;
+        }
+
+        .orb-word {
+            position: relative;
+            z-index: 2;
+            font-family: 'Fredoka', 'Inter', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #ffffff;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+            white-space: nowrap;
+        }
+
+        .orb-prefix-match {
+            color: #67e8f9;
+            text-shadow: 0 0 10px rgba(103, 232, 249, 0.95), 0 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .celestial-orb.orb-locked .celestial-core {
+            box-shadow: 0 0 32px rgba(34, 211, 238, 0.95), 0 0 0 3px #67e8f9;
+        }
+
+        /* Five cosmic planet/sun orb styles */
+        .orb-style-0 {
+            --orb-bg: radial-gradient(circle at 30% 25%, #fde047 0%, #f97316 58%, #b91c1c 100%);
+            --orb-glow: rgba(251, 146, 60, 0.78);
+            --orb-border: rgba(254, 240, 138, 0.85);
+        }
+        .orb-style-1 {
+            --orb-bg: radial-gradient(circle at 30% 25%, #f472b6 0%, #9333ea 58%, #3b0764 100%);
+            --orb-glow: rgba(192, 132, 252, 0.78);
+            --orb-border: rgba(245, 208, 254, 0.8);
+        }
+        .orb-style-2 {
+            --orb-bg: radial-gradient(circle at 30% 25%, #67e8f9 0%, #2563eb 58%, #1e1b4b 100%);
+            --orb-glow: rgba(56, 189, 248, 0.78);
+            --orb-border: rgba(186, 230, 253, 0.85);
+        }
+        .orb-style-3 {
+            --orb-bg: radial-gradient(circle at 30% 25%, #6ee7b7 0%, #059669 58%, #064e3b 100%);
+            --orb-glow: rgba(52, 211, 153, 0.78);
+            --orb-border: rgba(167, 243, 208, 0.85);
+        }
+        .orb-style-4 {
+            --orb-bg: radial-gradient(circle at 30% 25%, #fda4af 0%, #e11d48 58%, #4c0519 100%);
+            --orb-glow: rgba(251, 113, 133, 0.78);
+            --orb-border: rgba(254, 205, 211, 0.85);
+        }
+
+        /* Lock gameplay view strictly inside the visible viewport above virtual keyboard */
+        #view-game {
+            position: fixed;
+            left: 0;
+            right: 0;
+            top: var(--vv-top, 0px);
+            height: var(--vvh, 100dvh);
+            width: var(--vvw, 100vw);
+            max-height: var(--vvh, 100dvh);
+            overscroll-behavior: none;
+        }
+
+        /* Compact HUD & ultra-slim player dock when keyboard is open or screen is compact */
+        body.keyboard-open #game-top-hud,
+        body.compact-screen #game-top-hud {
+            padding-top: 0.35rem;
+            padding-bottom: 0.25rem;
+        }
+
+        body.keyboard-open #bottom-dock,
+        body.compact-screen #bottom-dock {
+            padding-top: 0.4rem;
+            padding-bottom: 0.45rem;
+        }
+
+        body.keyboard-open #player-typing-bar,
+        body.compact-screen #player-typing-bar {
+            margin-bottom: 0.4rem;
+        }
+
+        body.keyboard-open #typing-input {
+            padding-top: 0.45rem;
+            padding-bottom: 0.45rem;
+        }
+
+        body.keyboard-open .player-score-card,
+        body.compact-screen .player-score-card {
+            min-width: auto !important;
+            padding: 0.28rem 0.6rem !important;
+            border-radius: 9999px !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            gap: 0.4rem !important;
+        }
+
+        body.keyboard-open .player-score-card .player-card-progress,
+        body.compact-screen .player-score-card .player-card-progress {
+            display: none !important;
+        }
+
+        body.keyboard-open .player-score-card .player-card-header,
+        body.compact-screen .player-score-card .player-card-header {
+            margin-bottom: 0 !important;
+            gap: 0.35rem !important;
+        }
+
+        body.keyboard-open .player-score-card .player-card-avatar,
+        body.compact-screen .player-score-card .player-card-avatar {
+            font-size: 1.15rem !important;
+        }
+
+        body.keyboard-open .player-score-card .player-card-name,
+        body.compact-screen .player-score-card .player-card-name {
+            max-width: 68px;
+            font-size: 0.72rem !important;
+        }
+
+        /* Fullscreen Arrow & Explosion FX Canvas */
+        #fx-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 35;
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-amber-400 selection:text-slate-950">
+
+    <!-- Arrow & Explosion FX Overlay -->
+    <canvas id="fx-canvas" class="hidden"></canvas>
+    <!-- Podium Confetti Overlay -->
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal (No alert/confirm) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-6 max-w-sm w-full animate-pop text-center">
+            <h3 id="confirm-title" class="text-xl font-black text-white mb-2">Confirm Action</h3>
+            <p id="confirm-message" class="text-sm text-indigo-200 mb-6 leading-relaxed"></p>
+            <div class="flex gap-3 justify-center">
+                <button id="confirm-cancel-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm transition">
+                    Cancel
+                </button>
+                <button id="confirm-ok-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 font-black text-sm text-white shadow-lg transition">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Host Manage Players Modal (Kick players/bots mid-game or in lobby) -->
+    <div id="manage-players-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-5 sm:p-6 max-w-md w-full animate-pop">
+            <div class="flex items-center justify-between mb-3 pb-3 border-b border-white/15">
+                <h3 class="text-lg font-black text-amber-300 flex items-center gap-2">
+                    <span>👥</span> Manage Players
+                </h3>
+                <button onclick="app.closeManagePlayersModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-black transition">
+                    ✕
+                </button>
+            </div>
+            <p class="text-xs text-indigo-200 mb-3">
+                Remove any player or bot from the room. Removed human players will be sent back to the home screen.
+            </p>
+            <div id="manage-players-list" class="space-y-2 max-h-72 overflow-y-auto custom-scroll pr-1">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="mt-4 pt-3 border-t border-white/10 text-right">
+                <button onclick="app.closeManagePlayersModal()" class="px-5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Top Navigation Header ==================== -->
+    <header id="app-header" class="w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2.5 cursor-pointer" onclick="app.confirmLeaveToHome()">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center text-xl shadow-lg">
+                🏹
+            </div>
+            <div>
+                <h1 class="font-display text-lg sm:text-xl font-bold tracking-tight leading-none bg-gradient-to-r from-amber-200 via-white to-orange-300 bg-clip-text text-transparent">
+                    Houyi Word Archer
+                </h1>
+                <p class="text-[11px] text-indigo-300 font-semibold">Starry Sky Typing Arena</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Connection Status Badge -->
+            <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold">
+                <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <span id="conn-status-text" class="text-indigo-100">Multiplayer Ready</span>
+            </div>
+            <!-- Mute Toggle -->
+            <button id="btn-mute" onclick="app.toggleMute()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-base transition" title="Toggle Sound">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== Main Content ==================== -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-4 sm:py-6 flex flex-col items-center justify-center z-10">
+
+        <!-- ==================== VIEW 1: HOME (Profile / Create / Join) ==================== -->
+        <section id="view-home" class="w-full max-w-4xl animate-pop">
+            <div class="text-center mb-6 sm:mb-8">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 text-xs sm:text-sm font-bold mb-3">
+                    🏹 Starry Sky Typing Battle · Primary School Words · First to X Points Wins!
+                </span>
+                <h2 class="font-display text-3xl sm:text-5xl font-bold tracking-tight mb-2 drop-shadow-md">
+                    Aim with Your Keyboard, Shoot the Stars!
+                </h2>
+                <p class="text-sm sm:text-base text-indigo-200 max-w-2xl mx-auto">
+                    Glowing English words float across the night sky. Type any word faster than everyone else to launch Houyi's golden arrow and score!
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <!-- Left Column: Player Profile (Name + Avatar) -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-amber-300 mb-4 flex items-center gap-2">
+                            <span>🎭</span> Step 1: Set Up Your Archer
+                        </h3>
+
+                        <!-- Avatar Preview & Nickname -->
+                        <div class="flex items-center gap-4 mb-5">
+                            <div id="selected-avatar-preview" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-indigo-500/40 to-amber-500/30 border-2 border-amber-400 flex items-center justify-center text-4xl sm:text-5xl shadow-lg shrink-0 animate-float">
+                                🦊
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <label for="input-nickname" class="block text-xs font-bold text-indigo-200 mb-1.5">Your Name (max 12 chars)</label>
+                                <input type="text" id="input-nickname" maxlength="12" placeholder="Enter your name..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-white/20 text-white font-bold placeholder-indigo-300/50 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            </div>
+                        </div>
+
+                        <!-- 24 Emoji Avatars -->
+                        <label class="block text-xs font-bold text-indigo-200 mb-2">Choose Your Avatar</label>
+                        <div id="avatar-grid" class="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto custom-scroll p-1">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+
+                    <p class="text-[11px] text-indigo-300/80 mt-4 pt-3 border-t border-white/10">
+                        💡 No sign-up needed! Works across phones, tablets, and computers over Wi-Fi or 4G/5G.
+                    </p>
+                </div>
+
+                <!-- Right Column: Create Room / Join Room -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6 flex flex-col">
+                    <h3 class="text-base sm:text-lg font-black text-cyan-300 mb-4 flex items-center gap-2">
+                        <span>🚪</span> Step 2: Create or Join a Room
+                    </h3>
+
+                    <!-- Tabs -->
+                    <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-950/60 mb-5 border border-white/10">
+                        <button id="tab-create" onclick="app.switchHomeTab('create')" class="py-2.5 rounded-xl font-black text-sm transition bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow">
+                            ✨ Create Room
+                        </button>
+                        <button id="tab-join" onclick="app.switchHomeTab('join')" class="py-2.5 rounded-xl font-black text-sm transition text-indigo-200 hover:bg-white/10">
+                            🔑 Join with Code
+                        </button>
+                    </div>
+
+                    <!-- Panel A: Create Room -->
+                    <div id="panel-create" class="flex-1 flex flex-col justify-between gap-4">
+                        <div class="space-y-3.5">
+                            <div>
+                                <label for="input-create-password" class="block text-xs font-bold text-indigo-200 mb-1.5">Room Password (required)</label>
+                                <input type="text" id="input-create-password" maxlength="16" placeholder="e.g. 1234 or star"
+                                    class="w-full px-4 py-2.5 rounded-xl bg-slate-900/80 border border-white/20 text-white font-bold placeholder-indigo-300/50 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="input-target-score" class="block text-xs font-bold text-amber-300 mb-1.5">🎯 Winning Score (X)</label>
+                                    <input type="number" id="input-target-score" min="3" max="99" value="10"
+                                        class="w-full px-4 py-2.5 rounded-xl bg-slate-900/80 border border-amber-400/40 text-amber-300 font-black focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                </div>
+                                <div>
+                                    <label for="select-word-level" class="block text-xs font-bold text-indigo-200 mb-1.5">📚 Word Level</label>
+                                    <select id="select-word-level" class="w-full px-3 py-2.5 rounded-xl bg-slate-900/90 border border-white/20 text-white font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                        <option value="p12">🌱 Level 1 (P1–P2 · 3–4 letters)</option>
+                                        <option value="p34" selected>🔥 Level 2 (P3–P4 · 5–6 letters)</option>
+                                        <option value="p56">👑 Level 3 (P5–P6 · 6–8 letters)</option>
+                                        <option value="all">🌟 All Primary Levels (Mixed)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-2xl bg-indigo-950/60 border border-indigo-400/25 text-xs text-indigo-200 space-y-1">
+                                <p class="font-bold text-amber-300">🏹 How to Play:</p>
+                                <p>• Words appear in glowing orbs across the starry sky.</p>
+                                <p>• The fastest player to type a word shoots a golden arrow and scores +1 point!</p>
+                                <p>• First player to reach <strong class="text-amber-300">X points</strong> wins the crown!</p>
+                            </div>
+                        </div>
+
+                        <button id="btn-create-room" onclick="app.createRoom()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-slate-950 font-black text-base sm:text-lg btn-3d mt-2">
+                            🚀 Create Starry Room
+                        </button>
+                    </div>
+
+                    <!-- Panel B: Join Room -->
+                    <div id="panel-join" class="hidden flex-1 flex flex-col justify-between gap-4">
+                        <div class="space-y-4">
+                            <div>
+                                <label for="input-join-code" class="block text-xs font-bold text-indigo-200 mb-1.5">6-Digit Room Code</label>
+                                <input type="text" id="input-join-code" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code (e.g. 482910)"
+                                    class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-white/20 text-white font-black tracking-[0.25em] text-center text-xl placeholder:tracking-normal placeholder:text-sm placeholder:font-medium placeholder-indigo-300/50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                            </div>
+
+                            <div>
+                                <label for="input-join-password" class="block text-xs font-bold text-indigo-200 mb-1.5">Room Password</label>
+                                <input type="text" id="input-join-password" maxlength="16" placeholder="Enter host's password"
+                                    class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-white/20 text-white font-bold placeholder-indigo-300/50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                            </div>
+
+                            <div class="p-3.5 rounded-2xl bg-cyan-950/45 border border-cyan-400/25 text-xs text-cyan-100 leading-relaxed">
+                                🌐 Automatically scans 3 encrypted cloud nodes and wakes the host so you can join in seconds!
+                            </div>
+                        </div>
+
+                        <button id="btn-join-room" onclick="app.joinRoom()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 text-slate-950 font-black text-base sm:text-lg btn-3d mt-2">
+                            🎯 Verify &amp; Join Room
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: LOBBY ==================== -->
+        <section id="view-lobby" class="hidden w-full max-w-4xl animate-pop">
+            <div class="glass-card rounded-3xl p-5 sm:p-7">
+                <!-- Room Header -->
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4 pb-5 border-b border-white/15">
+                    <div class="text-center md:text-left">
+                        <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-1">
+                            <span class="px-2.5 py-0.5 rounded-lg bg-amber-400/20 text-amber-300 text-xs font-bold border border-amber-400/30">
+                                Room Code
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-orange-400/20 text-orange-200 text-xs font-bold">
+                                🎯 Goal: <span id="lobby-target-score-badge">10</span> pts
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-400/20 text-emerald-300 text-xs font-bold">
+                                👥 <span id="lobby-player-count">1</span> / 30
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-center md:justify-start gap-3">
+                            <span id="lobby-room-code" class="text-4xl sm:text-5xl font-black tracking-[0.18em] text-amber-300 drop-shadow">
+                                000000
+                            </span>
+                            <button onclick="app.copyRoomInfo()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+                                📋 Copy Invite
+                            </button>
+                        </div>
+                        <p class="text-xs sm:text-sm text-indigo-200 mt-1">
+                            Password: <strong id="lobby-room-password" class="text-white bg-white/10 px-2 py-0.5 rounded-md">****</strong>
+                        </p>
+                    </div>
+
+                    <button onclick="app.confirmLeaveToHome()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-200 text-xs sm:text-sm font-bold transition">
+                        🚪 Leave Room
+                    </button>
+                </div>
+
+                <!-- Host Control Panel -->
+                <div id="host-controls" class="hidden my-5 p-4 rounded-2xl bg-indigo-950/65 border border-indigo-400/30 space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="lobby-target-score-input" class="block text-xs font-bold text-amber-300 mb-1">🎯 Winning Score (X)</label>
+                            <input type="number" id="lobby-target-score-input" min="3" max="99" value="10" onchange="app.updateHostSettings()"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/40 text-amber-300 font-black focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                        <div>
+                            <label for="lobby-word-level-select" class="block text-xs font-bold text-cyan-300 mb-1">📚 Word Level</label>
+                            <select id="lobby-word-level-select" onchange="app.updateHostSettings()"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/20 text-white font-bold focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                                <option value="p12">🌱 Level 1 (P1–P2)</option>
+                                <option value="p34" selected>🔥 Level 2 (P3–P4)</option>
+                                <option value="p56">👑 Level 3 (P5–P6)</option>
+                                <option value="all">🌟 All Levels (Mixed)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="lobby-speed-select" class="block text-xs font-bold text-fuchsia-300 mb-1">⚡ Star Spawn Speed</label>
+                            <select id="lobby-speed-select" onchange="app.updateHostSettings()"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/20 text-white font-bold focus:outline-none focus:ring-2 focus:ring-fuchsia-400">
+                                <option value="chill">🌿 Relaxed (Slow)</option>
+                                <option value="normal" selected>🔥 Normal</option>
+                                <option value="fast">⚡ Blitz (Fast)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Host Spectator Mode Toggle + Actions -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-white/10">
+                        <label class="flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
+                            <input type="checkbox" id="host-spectator-checkbox" onchange="app.toggleHostSpectator(this.checked)"
+                                class="w-4 h-4 accent-cyan-400 rounded cursor-pointer">
+                            <div>
+                                <div class="text-xs sm:text-sm font-black text-cyan-200">👁️ Host Spectator Mode</div>
+                                <div class="text-[11px] text-indigo-300">Watch &amp; manage only (don't play)</div>
+                            </div>
+                        </label>
+
+                        <div class="flex flex-wrap items-center gap-2 justify-end">
+                            <button onclick="app.addBotPlayer()" class="px-3.5 py-2.5 rounded-xl bg-purple-600/75 hover:bg-purple-500/85 border border-purple-400/35 text-xs sm:text-sm font-bold transition">
+                                🤖 Add Bot
+                            </button>
+                            <button onclick="app.startGame()" id="btn-start-game" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-black text-sm sm:text-base shadow-lg btn-3d">
+                                🏹 Start Starry Battle!
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-indigo-300">
+                        💡 Click the red <strong class="text-rose-300">✕</strong> on any player card below to remove them. Need at least 1 active player (human or bot) to start!
+                    </p>
+                </div>
+
+                <!-- Guest Waiting Banner -->
+                <div id="guest-waiting-banner" class="hidden my-5 p-4 rounded-2xl bg-cyan-950/50 border border-cyan-400/30 text-center">
+                    <p class="text-sm sm:text-base font-bold text-cyan-200">
+                        ⏳ You're in! Waiting for the host to start Houyi Word Archer...
+                    </p>
+                </div>
+
+                <!-- Players Grid -->
+                <div>
+                    <h3 class="text-sm font-bold text-indigo-200 mb-3">Players in Room (Max 30)</h3>
+                    <div id="lobby-players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 max-h-[340px] overflow-y-auto custom-scroll p-1">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 3: STARRY SKY GAME ARENA ==================== -->
+        <section id="view-game" class="hidden z-20 flex flex-col bg-[#050614] overflow-hidden">
+            <!-- Starry Sky Arena (Occupies most of the screen) -->
+            <div id="sky-arena" class="relative flex-1 w-full min-h-[140px] overflow-hidden cursor-text" onclick="app.focusTypingInput()">
+                <!-- Dynamic Twinkling Stars + Nebula + Shooting Stars Canvas -->
+                <canvas id="starfield-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                <!-- Floating Celestial Word Orbs Layer -->
+                <div id="targets-layer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+
+                <!-- Paused Overlay (when host pauses) -->
+                <div id="game-paused-overlay" class="hidden absolute inset-0 z-25 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
+                    <div class="glass-card rounded-3xl px-7 py-4 text-center border-amber-400/40">
+                        <div class="text-3xl mb-1">⏸️</div>
+                        <div class="font-display text-xl sm:text-2xl font-bold text-amber-300">Game Paused by Host</div>
+                        <p class="text-xs text-indigo-200 mt-1">Get ready to keep typing...</p>
+                    </div>
+                </div>
+
+                <!-- Top Translucent HUD -->
+                <div id="game-top-hud" class="relative z-20 w-full px-3 sm:px-5 pt-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+                        <span class="px-3 py-1 rounded-full bg-slate-950/75 border border-amber-400/40 text-xs sm:text-sm font-black text-amber-300 backdrop-blur-md">
+                            🏹 Goal: <span id="hud-target-score">10</span> pts
+                        </span>
+                        <span id="hud-level-badge" class="px-2.5 py-1 rounded-full bg-slate-950/70 border border-white/15 text-[11px] sm:text-xs font-bold text-indigo-200 backdrop-blur-md">
+                            🔥 Level 2
+                        </span>
+                        <span id="hud-spectator-pill" class="hidden px-2.5 py-1 rounded-full bg-cyan-500/25 border border-cyan-400/40 text-[11px] sm:text-xs font-black text-cyan-200 backdrop-blur-md">
+                            👁️ Spectating
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 pointer-events-auto">
+                        <button id="hud-btn-manage" onclick="event.stopPropagation(); app.openManagePlayersModal()" class="hidden px-2.5 py-1.5 rounded-full bg-indigo-500/30 hover:bg-indigo-500/45 border border-indigo-300/40 text-indigo-100 text-xs font-bold backdrop-blur-md transition">
+                            👥 Manage
+                        </button>
+                        <button onclick="event.stopPropagation(); app.toggleMute()" id="hud-btn-mute" class="w-8 h-8 rounded-full bg-slate-950/70 hover:bg-white/20 border border-white/15 flex items-center justify-center text-sm backdrop-blur-md transition" title="Toggle Sound">
+                            🔊
+                        </button>
+                        <button onclick="event.stopPropagation(); app.confirmLeaveToHome()" class="px-3 py-1.5 rounded-full bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/35 text-rose-200 text-xs font-bold backdrop-blur-md transition">
+                            🚪 Exit
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Dock: Typing Input OR Host Spectator Bar + Left-to-Right Player Scoreboard -->
+            <div id="bottom-dock" class="relative z-20 w-full bg-slate-950/92 backdrop-blur-xl border-t border-amber-400/25 px-3 sm:px-5 pt-2.5 pb-3 shadow-[0_-12px_36px_rgba(0,0,0,0.75)] shrink-0">
+                <!-- Mode A: Active Player Typing Input -->
+                <div id="player-typing-bar" class="max-w-xl mx-auto mb-2.5 flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base sm:text-lg pointer-events-none">⌨️</span>
+                        <input
+                            type="text"
+                            id="typing-input"
+                            autocomplete="off"
+                            autocorrect="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            enterkeyhint="done"
+                            placeholder="Type any glowing word in the sky to shoot..."
+                            class="w-full pl-10 pr-28 py-2.5 sm:py-3 rounded-2xl bg-slate-900/95 border-2 border-amber-400/55 focus:border-amber-300 text-white font-display font-bold tracking-wide text-base sm:text-lg placeholder:font-sans placeholder:font-medium placeholder:text-xs sm:placeholder:text-sm placeholder-indigo-300/60 focus:outline-none focus:ring-4 focus:ring-amber-400/20 transition shadow-inner"
+                        >
+                        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                            <button type="button" id="btn-clear-typing" onclick="app.clearTypingInput()" class="hidden w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-indigo-100 text-xs font-black flex items-center justify-center transition" title="Clear">
+                                ✕
+                            </button>
+                            <span id="input-status-badge" class="text-[11px] font-bold text-amber-300/90 bg-amber-400/15 px-2 py-0.5 rounded-lg border border-amber-400/25 pointer-events-none">
+                                🏹 Ready
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mode B: Host Spectator Control Bar -->
+                <div id="spectator-control-bar" class="hidden max-w-3xl mx-auto mb-2.5 flex flex-wrap items-center justify-center gap-2">
+                    <span class="text-xs font-bold text-cyan-200 mr-1">👁️ Host Controls:</span>
+                    <button id="btn-toggle-pause" onclick="app.togglePauseGame()" class="px-3.5 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 text-xs font-black transition">
+                        ⏸️ Pause
+                    </button>
+                    <button onclick="app.openManagePlayersModal()" class="px-3.5 py-1.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-100 text-xs font-black transition">
+                        👥 Manage Players
+                    </button>
+                    <button onclick="app.confirmEndMatchNow()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 text-emerald-200 text-xs font-black transition">
+                        🏁 End Match
+                    </button>
+                    <button onclick="app.returnToLobby()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition">
+                        🔄 Back to Lobby
+                    </button>
+                </div>
+
+                <!-- Left-to-Right Player Avatars, Names & Scores -->
+                <div id="bottom-players-strip" class="flex items-stretch justify-start sm:justify-center gap-2 sm:gap-3 overflow-x-auto custom-scroll pb-0.5">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 4: PODIUM ==================== -->
+        <section id="view-podium" class="hidden w-full max-w-4xl animate-pop">
+            <div class="glass-card rounded-3xl p-6 sm:p-8 text-center">
+                <span class="inline-block px-4 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs sm:text-sm font-bold mb-2">
+                    🎊 Starry Sky Battle Complete
+                </span>
+                <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mb-2">🏆 Houyi Champions Podium 🏆</h2>
+                <p id="podium-winner-subtitle" class="text-sm text-indigo-200 mb-7">Congratulations to our fastest star archers!</p>
+
+                <!-- Top 3 Podium -->
+                <div class="flex items-end justify-center gap-3 sm:gap-5 mb-8 max-w-2xl mx-auto">
+                    <!-- 2nd -->
+                    <div id="podium-2-card" class="flex-1 flex flex-col items-center">
+                        <div id="podium-2-avatar" class="text-4xl sm:text-5xl mb-1">🥈</div>
+                        <div id="podium-2-name" class="font-bold text-xs sm:text-sm truncate max-w-[110px] mb-1">-</div>
+                        <div id="podium-2-score" class="text-xs font-black text-slate-200 mb-2">0 pts</div>
+                        <div class="w-full h-24 sm:h-28 rounded-t-2xl bg-gradient-to-b from-slate-300/40 to-slate-500/30 border border-slate-300/40 flex items-center justify-center text-3xl font-black text-slate-200">
+                            2
+                        </div>
+                    </div>
+
+                    <!-- 1st -->
+                    <div class="flex-1 flex flex-col items-center">
+                        <div class="text-2xl sm:text-3xl mb-0.5 animate-bounce">👑</div>
+                        <div id="podium-1-avatar" class="text-5xl sm:text-6xl mb-1">🥇</div>
+                        <div id="podium-1-name" class="font-black text-sm sm:text-base text-amber-300 truncate max-w-[130px] mb-1">-</div>
+                        <div id="podium-1-score" class="text-xs sm:text-sm font-black text-amber-200 mb-2">0 pts</div>
+                        <div class="w-full h-32 sm:h-40 rounded-t-2xl bg-gradient-to-b from-amber-400/50 to-orange-500/35 border-2 border-amber-300/70 flex items-center justify-center text-4xl font-black text-amber-200 shadow-[0_0_30px_rgba(251,191,36,0.3)]">
+                            1
+                        </div>
+                    </div>
+
+                    <!-- 3rd -->
+                    <div id="podium-3-card" class="flex-1 flex flex-col items-center">
+                        <div id="podium-3-avatar" class="text-4xl sm:text-5xl mb-1">🥉</div>
+                        <div id="podium-3-name" class="font-bold text-xs sm:text-sm truncate max-w-[110px] mb-1">-</div>
+                        <div id="podium-3-score" class="text-xs font-black text-amber-500 mb-2">0 pts</div>
+                        <div class="w-full py-4 h-20 rounded-t-2xl bg-gradient-to-b from-amber-700/45 to-amber-900/35 border border-amber-600/40 flex items-center justify-center text-2xl font-black text-amber-400">
+                            3
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Full Standings -->
+                <div class="text-left max-w-2xl mx-auto mb-6">
+                    <h3 class="text-sm font-black text-indigo-200 mb-2.5">📋 Final Standings</h3>
+                    <div id="final-rankings-list" class="space-y-2 max-h-60 overflow-y-auto custom-scroll pr-1">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button id="podium-host-restart-btn" onclick="app.returnToLobby()" class="hidden px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-base btn-3d">
+                        🔄 Back to Lobby (Play Again)
+                    </button>
+                    <span id="podium-guest-wait-text" class="hidden text-sm font-bold text-cyan-300">
+                        ⏳ Waiting for the host to start another round...
+                    </span>
+                    <button onclick="app.confirmLeaveToHome()" class="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-sm font-bold transition">
+                        🏠 Back to Home
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. Constants: Avatars, Bot Names, MQTT Brokers & Primary School Word Banks
+        // =========================================================================
+        const AVATARS = [
+            "🦊", "🐼", "🦁", "🐸", "🐱", "🐶",
+            "🦄", "🐉", "🦉", "🐧", "🐙", "🦋",
+            "🤖", "👽", "👻", "🧙", "🥷", "🦸",
+            "👩‍🚀", "🦖", "🦈", "🦩", "🐝", "👑"
+        ];
+
+        const BOT_NAMES = [
+            "StarFox", "MoonCat", "NovaBear", "BoltDuck", "AstroBun",
+            "CometDog", "SkyOwl", "PixelBee", "SunnyPup", "OrbitKid",
+            "FlashCub", "Sparky", "LunaBot", "Rocket", "Cosmo"
+        ];
+
+        const MQTT_BROKERS = [
+            { name: "Node 1", url: "wss://broker.emqx.io:8084/mqtt" },
+            { name: "Node 2", url: "wss://broker.hivemq.com:8884/mqtt" },
+            { name: "Node 3", url: "wss://test.mosquitto.org:8081" }
+        ];
+
+        const TOPIC_PREFIX = "houyi_en26/v1";
+
+        const LEVEL_LABELS = {
+            p12: "🌱 Level 1 (P1–P2)",
+            p34: "🔥 Level 2 (P3–P4)",
+            p56: "👑 Level 3 (P5–P6)",
+            all: "🌟 All Levels"
+        };
+
+        // 260+ Primary School English Words (Kid-friendly, clear spelling)
+        const WORD_BANKS = {
+            p12: [
+                "cat", "dog", "sun", "moon", "star", "sky", "red", "blue", "pink", "gold",
+                "hat", "bag", "pen", "book", "desk", "cup", "box", "toy", "ball", "kite",
+                "bus", "car", "van", "ship", "boat", "bike", "cake", "milk", "egg", "rice",
+                "fish", "duck", "bird", "frog", "bear", "lion", "pig", "cow", "hen", "bee",
+                "ant", "owl", "fox", "deer", "seal", "crab", "tree", "leaf", "rose", "seed",
+                "rain", "wind", "snow", "cold", "warm", "hot", "wet", "dry", "big", "tall",
+                "fast", "slow", "good", "fun", "play", "jump", "run", "walk", "swim", "sing",
+                "read", "draw", "clap", "hop", "wink", "hand", "foot", "nose", "ears", "eyes",
+                "home", "room", "door", "bed", "lamp", "park", "zoo", "shop", "farm", "hill"
+            ],
+            p34: [
+                "apple", "grape", "mango", "peach", "lemon", "melon", "bread", "pizza", "salad", "water",
+                "juice", "candy", "honey", "sugar", "tiger", "zebra", "panda", "koala", "whale", "shark",
+                "eagle", "horse", "sheep", "mouse", "snake", "camel", "hippo", "otter", "bunny", "puppy",
+                "cloud", "storm", "light", "earth", "space", "comet", "orbit", "river", "ocean", "beach",
+                "grass", "plant", "flower", "stone", "happy", "brave", "smart", "kind", "quiet", "lucky",
+                "funny", "clean", "sweet", "fresh", "bright", "magic", "music", "dance", "paint", "smile",
+                "laugh", "sleep", "dream", "write", "study", "learn", "teach", "share", "carry", "climb",
+                "house", "table", "chair", "clock", "phone", "watch", "shirt", "shoes", "scarf", "gloves",
+                "train", "plane", "truck", "wheel", "green", "white", "black", "brown", "purple", "orange"
+            ],
+            p56: [
+                "planet", "galaxy", "rocket", "meteor", "archer", "golden", "silver", "castle", "bridge", "island",
+                "forest", "desert", "valley", "garden", "jungle", "monkey", "rabbit", "turtle", "parrot", "salmon",
+                "donkey", "lizard", "spider", "beetle", "school", "pencil", "eraser", "crayon", "marker", "folder",
+                "lesson", "friend", "family", "mother", "father", "sister", "brother", "cousin", "doctor", "artist",
+                "singer", "driver", "farmer", "bakery", "market", "museum", "cinema", "subway", "ticket", "camera",
+                "guitar", "violin", "puzzle", "trophy", "winner", "ribbon", "candle", "mirror", "pillow", "window",
+                "summer", "winter", "spring", "autumn", "monday", "friday", "sunday", "august", "banana", "cherry",
+                "orange", "tomato", "potato", "carrot", "cheese", "butter", "cookie", "noodle", "burger", "yogurt",
+                "rainbow", "sunrise", "thunder", "weather", "science", "history", "english", "library", "compass", "lantern"
+            ]
+        };
+
+        // =========================================================================
+        // 2. Web Audio API Synthesizer (No external audio files)
+        // =========================================================================
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            ensureCtx() {
+                if (this.muted) return null;
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) this.ctx = new AudioCtx();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                    return this.ctx;
+                } catch (e) {
+                    return null;
+                }
+            }
+            tone(freq, duration = 0.12, type = 'sine', vol = 0.13, delay = 0) {
+                const ctx = this.ensureCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime + delay;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+            click() { this.tone(620, 0.055, 'triangle', 0.09); }
+            join() { this.tone(523, 0.09, 'sine', 0.11, 0); this.tone(784, 0.13, 'sine', 0.11, 0.08); }
+            bowShoot() {
+                const ctx = this.ensureCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (e) {}
+            }
+            sunHit() {
+                this.tone(880, 0.12, 'sine', 0.15, 0);
+                this.tone(1174.66, 0.14, 'triangle', 0.14, 0.05);
+                this.tone(1567.98, 0.22, 'sine', 0.12, 0.1);
+            }
+            podium() {
+                const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+                const delays = [0, 0.11, 0.22, 0.34, 0.50, 0.62];
+                notes.forEach((n, i) => this.tone(n, 0.24, 'triangle', 0.14, delays[i]));
+            }
+        }
+        const sfx = new SoundFX();
+
+        // =========================================================================
+        // 3. Starry Sky, Curved Golden Arrow & Fiery Explosion Canvas Engine
+        // =========================================================================
+        class StarryFXEngine {
+            constructor() {
+                this.skyCanvas = document.getElementById('starfield-canvas');
+                this.skyCtx = this.skyCanvas ? this.skyCanvas.getContext('2d') : null;
+                this.fxCanvas = document.getElementById('fx-canvas');
+                this.fxCtx = this.fxCanvas ? this.fxCanvas.getContext('2d') : null;
+
+                this.running = false;
+                this.animId = null;
+                this.skyWidth = 800;
+                this.skyHeight = 500;
+                this.fxWidth = window.innerWidth;
+                this.fxHeight = window.innerHeight;
+
+                this.stars = [];
+                this.shootingStars = [];
+                this.arrows = [];
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+
+                this.handleResize = this.resize.bind(this);
+                this.skyResizeObserver = null;
+                this.onSkyResizeCallback = null;
+            }
+
+            start(onSkyResize = null) {
+                this.onSkyResizeCallback = onSkyResize;
+                if (this.running) return;
+                this.running = true;
+                if (this.fxCanvas) this.fxCanvas.classList.remove('hidden');
+                this.resize();
+                this.initStars();
+                window.addEventListener('resize', this.handleResize);
+                if (typeof ResizeObserver !== 'undefined' && this.skyCanvas?.parentElement) {
+                    this.skyResizeObserver = new ResizeObserver(() => {
+                        this.resize();
+                        if (this.onSkyResizeCallback) this.onSkyResizeCallback();
+                    });
+                    this.skyResizeObserver.observe(this.skyCanvas.parentElement);
+                }
+                const loop = (ts) => {
+                    if (!this.running) return;
+                    this.renderSky(ts);
+                    this.renderFX();
+                    this.animId = requestAnimationFrame(loop);
+                };
+                this.animId = requestAnimationFrame(loop);
+            }
+
+            stop() {
+                this.running = false;
+                if (this.animId) {
+                    cancelAnimationFrame(this.animId);
+                    this.animId = null;
+                }
+                window.removeEventListener('resize', this.handleResize);
+                if (this.skyResizeObserver) {
+                    this.skyResizeObserver.disconnect();
+                    this.skyResizeObserver = null;
+                }
+                this.arrows = [];
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+                if (this.fxCtx) this.fxCtx.clearRect(0, 0, this.fxWidth, this.fxHeight);
+                if (this.fxCanvas) this.fxCanvas.classList.add('hidden');
+            }
+
+            resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                if (this.skyCanvas && this.skyCanvas.parentElement) {
+                    const rect = this.skyCanvas.parentElement.getBoundingClientRect();
+                    this.skyWidth = Math.max(240, rect.width);
+                    this.skyHeight = Math.max(120, rect.height);
+                    this.skyCanvas.width = Math.floor(this.skyWidth * dpr);
+                    this.skyCanvas.height = Math.floor(this.skyHeight * dpr);
+                    if (this.skyCtx) this.skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+                if (this.fxCanvas) {
+                    const vv = window.visualViewport;
+                    this.fxWidth = vv ? vv.width : window.innerWidth;
+                    this.fxHeight = vv ? vv.height : window.innerHeight;
+                    this.fxCanvas.width = Math.floor(this.fxWidth * dpr);
+                    this.fxCanvas.height = Math.floor(this.fxHeight * dpr);
+                    if (this.fxCtx) this.fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+                if (this.stars.length > 0) this.initStars();
+            }
+
+            initStars() {
+                const count = Math.min(160, Math.max(60, Math.floor((this.skyWidth * this.skyHeight) / 5200)));
+                this.stars = Array.from({ length: count }, () => ({
+                    x: Math.random() * this.skyWidth,
+                    y: Math.random() * this.skyHeight,
+                    r: 0.6 + Math.random() * 1.9,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.0012 + Math.random() * 0.0025,
+                    hue: Math.random() < 0.25 ? '#fde68a' : (Math.random() < 0.5 ? '#bae6fd' : '#ffffff')
+                }));
+            }
+
+            renderSky(ts) {
+                const ctx = this.skyCtx;
+                if (!ctx) return;
+
+                // Deep cosmic night sky gradient
+                const bg = ctx.createLinearGradient(0, 0, 0, this.skyHeight);
+                bg.addColorStop(0, '#040614');
+                bg.addColorStop(0.55, '#0b1030');
+                bg.addColorStop(1, '#151238');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, this.skyWidth, this.skyHeight);
+
+                // Soft drifting nebulae
+                const drift = Math.sin(ts * 0.0003) * 28;
+                const neb1 = ctx.createRadialGradient(this.skyWidth * 0.24 + drift, this.skyHeight * 0.3, 10, this.skyWidth * 0.24 + drift, this.skyHeight * 0.3, this.skyWidth * 0.36);
+                neb1.addColorStop(0, 'rgba(99, 102, 241, 0.16)');
+                neb1.addColorStop(1, 'rgba(99, 102, 241, 0)');
+                ctx.fillStyle = neb1;
+                ctx.fillRect(0, 0, this.skyWidth, this.skyHeight);
+
+                const neb2 = ctx.createRadialGradient(this.skyWidth * 0.78 - drift, this.skyHeight * 0.62, 10, this.skyWidth * 0.78 - drift, this.skyHeight * 0.62, this.skyWidth * 0.32);
+                neb2.addColorStop(0, 'rgba(244, 114, 182, 0.12)');
+                neb2.addColorStop(1, 'rgba(244, 114, 182, 0)');
+                ctx.fillStyle = neb2;
+                ctx.fillRect(0, 0, this.skyWidth, this.skyHeight);
+
+                // Twinkling stars
+                for (let i = 0; i < this.stars.length; i++) {
+                    const s = this.stars[i];
+                    const alpha = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(ts * s.speed + s.phase));
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = s.hue;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                // Occasional shooting stars
+                if (Math.random() < 0.012 && this.shootingStars.length < 2) {
+                    this.shootingStars.push({
+                        x: Math.random() * this.skyWidth * 0.8 + this.skyWidth * 0.1,
+                        y: Math.random() * this.skyHeight * 0.35,
+                        vx: 6 + Math.random() * 5,
+                        vy: 2.5 + Math.random() * 2.5,
+                        life: 1
+                    });
+                }
+                for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+                    const m = this.shootingStars[i];
+                    m.x += m.vx;
+                    m.y += m.vy;
+                    m.life -= 0.028;
+                    if (m.life <= 0) {
+                        this.shootingStars.splice(i, 1);
+                        continue;
+                    }
+                    const grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 8, m.y - m.vy * 8);
+                    grad.addColorStop(0, `rgba(254, 240, 138, ${m.life})`);
+                    grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(m.x, m.y);
+                    ctx.lineTo(m.x - m.vx * 8, m.y - m.vy * 8);
+                    ctx.stroke();
+                }
+            }
+
+            launchArrow(startX, startY, endX, endY, labelText, onImpact) {
+                const midX = (startX + endX) / 2 + (startX < endX ? -35 : 35);
+                const midY = Math.min(startY, endY) - 65;
+                this.arrows.push({
+                    startX, startY, midX, midY, endX, endY,
+                    t: 0,
+                    speed: 0.075,
+                    labelText,
+                    onImpact
+                });
+            }
+
+            spawnExplosion(x, y, labelText) {
+                this.shockwaves.push({ x, y, r: 8, maxR: 78, alpha: 1 });
+                const colors = ['#fef08a', '#fbbf24', '#fb923c', '#f43f5e', '#38bdf8', '#ffffff'];
+                for (let i = 0; i < 34; i++) {
+                    const angle = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.25;
+                    const spd = 2.4 + Math.random() * 5.8;
+                    this.particles.push({
+                        x, y,
+                        vx: Math.cos(angle) * spd,
+                        vy: Math.sin(angle) * spd,
+                        r: 2 + Math.random() * 3.5,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        alpha: 1,
+                        decay: 0.024 + Math.random() * 0.02
+                    });
+                }
+                if (labelText) {
+                    this.floatingTexts.push({
+                        x, y: y - 10,
+                        vy: -1.4,
+                        text: labelText,
+                        alpha: 1
+                    });
+                }
+            }
+
+            renderFX() {
+                const ctx = this.fxCtx;
+                if (!ctx) return;
+                ctx.clearRect(0, 0, this.fxWidth, this.fxHeight);
+
+                // Arrows
+                for (let i = this.arrows.length - 1; i >= 0; i--) {
+                    const a = this.arrows[i];
+                    a.t += a.speed;
+                    const t = Math.min(1, a.t);
+                    const prevT = Math.max(0, t - 0.14);
+
+                    const pt = (u) => ({
+                        x: (1 - u) * (1 - u) * a.startX + 2 * (1 - u) * u * a.midX + u * u * a.endX,
+                        y: (1 - u) * (1 - u) * a.startY + 2 * (1 - u) * u * a.midY + u * u * a.endY
+                    });
+                    const head = pt(t);
+                    const tail = pt(prevT);
+                    const angle = Math.atan2(head.y - tail.y, head.x - tail.x);
+
+                    // Golden flame trail
+                    const trail = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+                    trail.addColorStop(0, 'rgba(254, 240, 138, 1)');
+                    trail.addColorStop(0.45, 'rgba(251, 146, 60, 0.85)');
+                    trail.addColorStop(1, 'rgba(244, 63, 94, 0)');
+                    ctx.strokeStyle = trail;
+                    ctx.lineWidth = 6;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(tail.x, tail.y);
+                    ctx.lineTo(head.x, head.y);
+                    ctx.stroke();
+
+                    // Arrowhead
+                    ctx.save();
+                    ctx.translate(head.x, head.y);
+                    ctx.rotate(angle);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.shadowColor = '#f59e0b';
+                    ctx.shadowBlur = 14;
+                    ctx.beginPath();
+                    ctx.moveTo(14, 0);
+                    ctx.lineTo(-6, -6);
+                    ctx.lineTo(-2, 0);
+                    ctx.lineTo(-6, 6);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    if (a.t >= 1) {
+                        this.arrows.splice(i, 1);
+                        this.spawnExplosion(a.endX, a.endY, a.labelText);
+                        if (typeof a.onImpact === 'function') a.onImpact();
+                    }
+                }
+
+                // Shockwaves
+                for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+                    const sw = this.shockwaves[i];
+                    sw.r += 4.2;
+                    sw.alpha -= 0.055;
+                    if (sw.alpha <= 0) {
+                        this.shockwaves.splice(i, 1);
+                        continue;
+                    }
+                    ctx.strokeStyle = `rgba(253, 224, 71, ${sw.alpha})`;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Sparks
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vx *= 0.96;
+                    p.vy *= 0.96;
+                    p.alpha -= p.decay;
+                    if (p.alpha <= 0) {
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                // Floating +1 Labels
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.y += ft.vy;
+                    ft.alpha -= 0.02;
+                    if (ft.alpha <= 0) {
+                        this.floatingTexts.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    ctx.globalAlpha = ft.alpha;
+                    ctx.font = '800 18px Fredoka, Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#fef08a';
+                    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                    ctx.shadowBlur = 8;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+            }
+        }
+
+        // =========================================================================
+        // 4. Main Application: Houyi Word Archer (Multiplayer)
+        // =========================================================================
+        class HouyiWordArcherApp {
+            constructor() {
+                this.userId = '';
+                this.selectedAvatar = AVATARS[0];
+                this.isHost = false;
+                this.roomCode = null;
+                this.roomData = null;
+
+                // MQTT State
+                this.mqttClient = null;
+                this.activeBrokerName = '';
+                this.wsState = null;
+                this.wsPlayers = {};
+                this.lastPingReplyAt = 0;
+
+                // Game loop & animation state
+                this.fxEngine = new StarryFXEngine();
+                this.hostSpawnTimer = null;
+                this.hostBotTimer = null;
+                this.lastRenderedStageKey = '';
+                this.lastProcessedShotId = '';
+                this.recentWords = [];
+                this.confettiAnimId = null;
+
+                this.initUserSession();
+                this.initUI();
+                this.initViewportManager();
+            }
+
+            // ==================== Viewport & Virtual Keyboard Avoidance Manager ====================
+            initViewportManager() {
+                const syncViewport = () => {
+                    const vv = window.visualViewport;
+                    const vvh = vv ? Math.round(vv.height) : window.innerHeight;
+                    const vvw = vv ? Math.round(vv.width) : window.innerWidth;
+                    const vvTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+
+                    document.documentElement.style.setProperty('--vvh', `${vvh}px`);
+                    document.documentElement.style.setProperty('--vvw', `${vvw}px`);
+                    document.documentElement.style.setProperty('--vv-top', `${vvTop}px`);
+
+                    const isKeyboardOpen = vv
+                        ? (vv.height < window.innerHeight * 0.78 || (vvw < 900 && vv.height < 520))
+                        : (window.innerHeight < 520);
+                    const isCompactScreen = vvw < 640 || vvh < 620;
+
+                    document.body.classList.toggle('keyboard-open', isKeyboardOpen);
+                    document.body.classList.toggle('compact-screen', isCompactScreen);
+
+                    if (this.roomData?.status === 'playing') {
+                        this.fxEngine.resize();
+                        this.updateSkyLayoutAndOrbs();
+                    }
+                };
+
+                syncViewport();
+                window.addEventListener('resize', syncViewport);
+                window.addEventListener('orientationchange', () => setTimeout(syncViewport, 150));
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', syncViewport);
+                    window.visualViewport.addEventListener('scroll', syncViewport);
+                }
+
+                this.setupFormInputAutoScroll();
+            }
+
+            setupFormInputAutoScroll() {
+                const formIds = [
+                    'input-nickname',
+                    'input-create-password',
+                    'input-target-score',
+                    'input-join-code',
+                    'input-join-password',
+                    'lobby-target-score-input'
+                ];
+                formIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.addEventListener('focus', () => {
+                        setTimeout(() => {
+                            try {
+                                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            } catch (e) {}
+                        }, 280);
+                    });
+                });
+            }
+
+            // Dynamically scale & clamp all active word orbs inside the visible sky bounds
+            updateSkyLayoutAndOrbs() {
+                const arena = document.getElementById('sky-arena');
+                const layer = document.getElementById('targets-layer');
+                const hud = document.getElementById('game-top-hud');
+                if (!arena || !layer) return;
+
+                const rect = arena.getBoundingClientRect();
+                const w = Math.max(240, rect.width);
+                const h = Math.max(120, rect.height);
+                const hudHeight = hud ? hud.getBoundingClientRect().height : 48;
+
+                const scaleByW = w / 680;
+                const scaleByH = h / 420;
+                const orbScale = Math.max(0.68, Math.min(1.06, Math.min(scaleByW, scaleByH) * 1.15));
+                document.documentElement.style.setProperty('--orb-scale', orbScale.toFixed(2));
+
+                const minX = w < 440 ? 22 : (w < 680 ? 17 : 12);
+                const maxX = 100 - minX;
+                const minY = Math.min(42, Math.max(16, ((hudHeight + 36 * orbScale) / h) * 100));
+                const maxY = Math.max(minY + 12, Math.min(86, 100 - ((38 * orbScale) / h) * 100));
+
+                Array.from(layer.children).forEach(orb => {
+                    const rawX = parseFloat(orb.dataset.rawX ?? orb.style.left);
+                    const rawY = parseFloat(orb.dataset.rawY ?? orb.style.top);
+                    if (isNaN(rawX) || isNaN(rawY)) return;
+
+                    const clampedX = Math.max(minX, Math.min(maxX, rawX));
+                    const clampedY = Math.max(minY, Math.min(maxY, rawY));
+                    orb.style.left = `${clampedX.toFixed(1)}%`;
+                    orb.style.top = `${clampedY.toFixed(1)}%`;
+                });
+            }
+
+            initUserSession() {
+                try {
+                    let storedUid = sessionStorage.getItem('houyi_session_uid');
+                    if (!storedUid) {
+                        storedUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+                        sessionStorage.setItem('houyi_session_uid', storedUid);
+                    }
+                    this.userId = storedUid;
+                } catch (e) {
+                    this.userId = 'u_' + Math.random().toString(36).slice(2, 12);
+                }
+
+                try {
+                    const savedName = localStorage.getItem('houyi_nickname');
+                    if (savedName) {
+                        const nameEl = document.getElementById('input-nickname');
+                        if (nameEl) nameEl.value = savedName;
+                    }
+                    const savedAvatar = localStorage.getItem('houyi_avatar');
+                    if (savedAvatar && AVATARS.includes(savedAvatar)) {
+                        this.selectedAvatar = savedAvatar;
+                    }
+                } catch (e) {}
+            }
+
+            initUI() {
+                this.renderAvatarGrid();
+                this.setupTypingListener();
+
+                // Auto-fill ?room=XXXXXX from invite link
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const roomFromUrl = (params.get('room') || '').replace(/\D/g, '').slice(0, 6);
+                    if (roomFromUrl.length === 6) {
+                        document.getElementById('input-join-code').value = roomFromUrl;
+                        this.switchHomeTab('join');
+                        this.showToast(`Room ${roomFromUrl} loaded! Enter your name & password to join.`, "info");
+                    }
+                } catch (e) {}
+
+                document.getElementById('input-join-password')?.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') this.joinRoom();
+                });
+                document.getElementById('input-create-password')?.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') this.createRoom();
+                });
+
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden && this.isHost && this.roomCode && this.wsState && this.mqttClient?.connected) {
+                        this.republishHostPresence();
+                    }
+                });
+
+                window.addEventListener('beforeunload', () => {
+                    this.gracefulDisconnect();
+                });
+            }
+
+            // ==================== Common UI Helpers ====================
+            showView(viewId) {
+                const views = ['view-home', 'view-lobby', 'view-game', 'view-podium'];
+                views.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    if (id === viewId) el.classList.remove('hidden');
+                    else el.classList.add('hidden');
+                });
+
+                const header = document.getElementById('app-header');
+                if (viewId === 'view-game') {
+                    document.body.classList.add('in-game-view');
+                    if (header) header.classList.add('hidden');
+                    this.fxEngine.start(() => this.updateSkyLayoutAndOrbs());
+                    setTimeout(() => {
+                        this.updateSkyLayoutAndOrbs();
+                        this.focusTypingInput();
+                    }, 120);
+                } else {
+                    document.body.classList.remove('in-game-view');
+                    if (header) header.classList.remove('hidden');
+                    this.fxEngine.stop();
+                    this.closeManagePlayersModal();
+                }
+
+                if (viewId !== 'view-podium') this.stopConfetti();
+            }
+
+            setConnStatus(text, color = 'emerald') {
+                const dot = document.getElementById('conn-dot');
+                const label = document.getElementById('conn-status-text');
+                if (label) label.textContent = text;
+                if (dot) {
+                    const colors = {
+                        emerald: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
+                        amber: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
+                        rose: 'bg-rose-500 shadow-[0_0_8px_#f43f5e]'
+                    };
+                    dot.className = `w-2.5 h-2.5 rounded-full ${colors[color] || colors.emerald}`;
+                }
+            }
+
+            showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+                const styles = {
+                    info: 'bg-slate-900/95 border-cyan-400/50 text-cyan-100',
+                    success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
+                    warning: 'bg-amber-950/95 border-amber-400/60 text-amber-100',
+                    error: 'bg-rose-950/95 border-rose-400/60 text-rose-100'
+                };
+                const icons = { info: '💡', success: '✅', warning: '⚠️', error: '❌' };
+                const el = document.createElement('div');
+                el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 animate-pop ${styles[type] || styles.info}`;
+                el.innerHTML = `<span>${icons[type] || '💡'}</span><span>${this.escapeHtml(message)}</span>`;
+                container.appendChild(el);
+                setTimeout(() => {
+                    el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                    el.style.opacity = '0';
+                    el.style.transform = 'translateY(-8px)';
+                    setTimeout(() => el.remove(), 320);
+                }, 3400);
+            }
+
+            showConfirm(title, message, onOk) {
+                const modal = document.getElementById('confirm-modal');
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                const okBtn = document.getElementById('confirm-ok-btn');
+                const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+                const cleanup = () => {
+                    modal.classList.add('hidden');
+                    okBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                };
+                cancelBtn.onclick = () => { sfx.click(); cleanup(); };
+                okBtn.onclick = () => { sfx.click(); cleanup(); if (onOk) onOk(); };
+                modal.classList.remove('hidden');
+            }
+
+            escapeHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            toggleMute() {
+                sfx.muted = !sfx.muted;
+                const icon = sfx.muted ? '🔇' : '🔊';
+                const btn1 = document.getElementById('btn-mute');
+                const btn2 = document.getElementById('hud-btn-mute');
+                if (btn1) btn1.textContent = icon;
+                if (btn2) btn2.textContent = icon;
+                if (!sfx.muted) sfx.click();
+            }
+
+            renderAvatarGrid() {
+                const grid = document.getElementById('avatar-grid');
+                const preview = document.getElementById('selected-avatar-preview');
+                if (preview) preview.textContent = this.selectedAvatar;
+                if (!grid) return;
+
+                grid.innerHTML = '';
+                AVATARS.forEach(emoji => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const isSelected = emoji === this.selectedAvatar;
+                    btn.className = `h-11 rounded-xl text-2xl flex items-center justify-center transition ${
+                        isSelected
+                            ? 'bg-amber-400/30 border-2 border-amber-400 scale-105 shadow-md'
+                            : 'bg-white/5 hover:bg-white/15 border border-white/10'
+                    }`;
+                    btn.textContent = emoji;
+                    btn.onclick = () => {
+                        sfx.click();
+                        this.selectedAvatar = emoji;
+                        try { localStorage.setItem('houyi_avatar', emoji); } catch (e) {}
+                        this.renderAvatarGrid();
+                    };
+                    grid.appendChild(btn);
+                });
+            }
+
+            switchHomeTab(tab) {
+                sfx.click();
+                const tabCreate = document.getElementById('tab-create');
+                const tabJoin = document.getElementById('tab-join');
+                const panelCreate = document.getElementById('panel-create');
+                const panelJoin = document.getElementById('panel-join');
+
+                if (tab === 'create') {
+                    tabCreate.className = "py-2.5 rounded-xl font-black text-sm transition bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow";
+                    tabJoin.className = "py-2.5 rounded-xl font-black text-sm transition text-indigo-200 hover:bg-white/10";
+                    panelCreate.classList.remove('hidden');
+                    panelJoin.classList.add('hidden');
+                } else {
+                    tabJoin.className = "py-2.5 rounded-xl font-black text-sm transition bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 shadow";
+                    tabCreate.className = "py-2.5 rounded-xl font-black text-sm transition text-indigo-200 hover:bg-white/10";
+                    panelJoin.classList.remove('hidden');
+                    panelCreate.classList.add('hidden');
+                }
+            }
+
+            getValidatedNickname() {
+                const el = document.getElementById('input-nickname');
+                const name = el ? el.value.trim() : '';
+                if (!name) {
+                    this.showToast("Please enter your name first!", "warning");
+                    el?.focus();
+                    return null;
+                }
+                try { localStorage.setItem('houyi_nickname', name); } catch (e) {}
+                return name;
+            }
+
+            copyRoomInfo() {
+                sfx.click();
+                if (!this.roomCode || !this.roomData) return;
+                let shareUrl = '';
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('room', this.roomCode);
+                    shareUrl = url.toString();
+                } catch (e) {
+                    shareUrl = window.location.href;
+                }
+
+                const text = `🏹 Join my Houyi Word Archer game!\n🚪 Room: ${this.roomCode}\n🔑 Password: ${this.roomData.password}\n🎯 Goal: ${this.roomData.targetScore} pts\n🔗 Link: ${shareUrl}`;
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.focus();
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    ta.remove();
+                    if (ok) {
+                        this.showToast("Room code, password & invite link copied!", "success");
+                        return;
+                    }
+                } catch (e) {}
+                this.showToast(`Room ${this.roomCode} / Password: ${this.roomData.password}`, "info");
+            }
+
+            confirmLeaveToHome() {
+                if (!this.roomCode) return;
+                sfx.click();
+                const msg = this.isHost
+                    ? "You are the host. Leaving will close the room for everyone. Return home?"
+                    : "Are you sure you want to leave the current room?";
+                this.showConfirm("Leave Room", msg, () => {
+                    this.leaveRoom();
+                });
+            }
+
+            // ==================== 5. MQTT Multiplayer Engine ====================
+            getTopicState(code) { return `${TOPIC_PREFIX}/${code}/state`; }
+            getTopicPing(code) { return `${TOPIC_PREFIX}/${code}/ping`; }
+            getTopicPlayer(code, uid) { return `${TOPIC_PREFIX}/${code}/p/${uid}`; }
+            getTopicPlayersWildcard(code) { return `${TOPIC_PREFIX}/${code}/p/+`; }
+            getTopicClaim(code, gameId) { return `${TOPIC_PREFIX}/${code}/claim/${gameId}`; }
+            getTopicClaimsWildcard(code) { return `${TOPIC_PREFIX}/${code}/claim/+`; }
+
+            republishHostPresence() {
+                if (!this.isHost || !this.mqttClient || !this.roomCode || !this.wsState) return;
+                try {
+                    this.mqttClient.publish(this.getTopicState(this.roomCode), JSON.stringify(this.wsState), { qos: 1, retain: true });
+                    Object.entries(this.wsPlayers || {}).forEach(([uid, p]) => {
+                        this.mqttClient.publish(this.getTopicPlayer(this.roomCode, uid), JSON.stringify(p), { qos: 1, retain: true });
+                    });
+                } catch (e) {}
+            }
+
+            connectSingleBroker(broker, timeoutMs = 6500) {
+                return new Promise((resolve, reject) => {
+                    if (typeof mqtt === 'undefined') {
+                        reject(new Error('MQTT library not loaded. Please check your internet connection.'));
+                        return;
+                    }
+                    let settled = false;
+                    const clientId = `hy_${this.userId}_${Math.random().toString(36).slice(2, 7)}`;
+                    let client = null;
+                    try {
+                        client = mqtt.connect(broker.url, {
+                            clientId,
+                            clean: true,
+                            connectTimeout: timeoutMs,
+                            reconnectPeriod: 3500,
+                            keepalive: 30
+                        });
+                    } catch (err) {
+                        reject(err);
+                        return;
+                    }
+
+                    const timer = setTimeout(() => {
+                        if (!settled) {
+                            settled = true;
+                            try { client.end(true); } catch (e) {}
+                            reject(new Error(`${broker.name} timed out`));
+                        }
+                    }, timeoutMs);
+
+                    client.once('connect', () => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timer);
+                            resolve({ client, broker });
+                        }
+                    });
+
+                    client.once('error', (err) => {
+                        if (!settled) {
+                            settled = true;
+                            clearTimeout(timer);
+                            try { client.end(true); } catch (e) {}
+                            reject(err);
+                        }
+                    });
+                });
+            }
+
+            async connectBrokerForHost() {
+                for (const broker of MQTT_BROKERS) {
+                    try {
+                        return await this.connectSingleBroker(broker, 6000);
+                    } catch (e) {
+                        console.warn(`[Host] ${broker.name} failed, switching...`, e);
+                    }
+                }
+                throw new Error("Unable to connect to cloud nodes. Please check your network.");
+            }
+
+            findRoomAcrossBrokers(code, waitStateMs = 5500) {
+                return new Promise((resolve, reject) => {
+                    if (typeof mqtt === 'undefined') {
+                        reject(new Error('Connection library not ready. Please refresh.'));
+                        return;
+                    }
+
+                    let resolved = false;
+                    let completedProbes = 0;
+                    let connectedBrokersCount = 0;
+                    const probeClients = [];
+                    const stateTopic = this.getTopicState(code);
+                    const pingTopic = this.getTopicPing(code);
+
+                    const finishFailIfAllDone = () => {
+                        if (resolved) return;
+                        if (completedProbes >= MQTT_BROKERS.length) {
+                            if (connectedBrokersCount === 0) {
+                                reject(new Error("Cannot reach servers. Try switching to Wi-Fi or 4G/5G."));
+                            } else {
+                                reject(new Error(`Room "${code}" not found. Check the code and ensure host is online.`));
+                            }
+                        }
+                    };
+
+                    const closeOthers = (keepClient) => {
+                        probeClients.forEach(c => {
+                            if (c !== keepClient) {
+                                try { c.end(true); } catch (e) {}
+                            }
+                        });
+                    };
+
+                    MQTT_BROKERS.forEach((broker) => {
+                        let doneThis = false;
+                        let connectTimer = null;
+                        let stateTimer = null;
+                        let retryPingTimer = null;
+
+                        const clearBrokerTimers = () => {
+                            if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+                            if (stateTimer) { clearTimeout(stateTimer); stateTimer = null; }
+                            if (retryPingTimer) { clearTimeout(retryPingTimer); retryPingTimer = null; }
+                        };
+
+                        const markDone = (client) => {
+                            if (doneThis) return;
+                            doneThis = true;
+                            clearBrokerTimers();
+                            completedProbes++;
+                            if (!resolved && client) {
+                                try { client.end(true); } catch (e) {}
+                            }
+                            finishFailIfAllDone();
+                        };
+
+                        const clientId = `hy_find_${this.userId}_${Math.random().toString(36).slice(2, 7)}`;
+                        let client;
+                        try {
+                            client = mqtt.connect(broker.url, {
+                                clientId,
+                                clean: true,
+                                connectTimeout: 7500,
+                                reconnectPeriod: 0,
+                                keepalive: 30
+                            });
+                            probeClients.push(client);
+                        } catch (e) {
+                            markDone(null);
+                            return;
+                        }
+
+                        connectTimer = setTimeout(() => markDone(client), 8000);
+
+                        client.on('connect', () => {
+                            if (resolved) {
+                                clearBrokerTimers();
+                                try { client.end(true); } catch (e) {}
+                                return;
+                            }
+                            connectedBrokersCount++;
+                            if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+
+                            stateTimer = setTimeout(() => markDone(client), waitStateMs);
+
+                            client.subscribe(stateTopic, { qos: 1 }, (err) => {
+                                if (err) {
+                                    markDone(client);
+                                    return;
+                                }
+                                try {
+                                    client.publish(pingTopic, '1', { qos: 0, retain: false });
+                                    retryPingTimer = setTimeout(() => {
+                                        if (!resolved && !doneThis && client.connected) {
+                                            try { client.publish(pingTopic, '2', { qos: 0, retain: false }); } catch (e) {}
+                                        }
+                                    }, 1800);
+                                } catch (e) {}
+                            });
+                        });
+
+                        client.on('message', (topic, payload) => {
+                            if (resolved || topic !== stateTopic) return;
+                            const raw = payload.toString('utf8').trim();
+                            if (!raw) return;
+                            try {
+                                const parsed = JSON.parse(raw);
+                                if (parsed && parsed.roomCode === code && parsed.status !== 'closed') {
+                                    resolved = true;
+                                    clearBrokerTimers();
+                                    client.options.reconnectPeriod = 3500;
+                                    closeOthers(client);
+                                    resolve({ client, broker, initialState: parsed });
+                                }
+                            } catch (e) {}
+                        });
+
+                        client.on('error', () => markDone(client));
+                    });
+                });
+            }
+
+            attachRoomListeners(client, code) {
+                this.mqttClient = client;
+
+                const subscribeAll = () => {
+                    const topics = [
+                        this.getTopicState(code),
+                        this.getTopicPlayersWildcard(code)
+                    ];
+                    if (this.isHost) {
+                        topics.push(this.getTopicPing(code));
+                        topics.push(this.getTopicClaimsWildcard(code));
+                    }
+                    client.subscribe(topics, { qos: 1 });
+                };
+
+                subscribeAll();
+                client.on('connect', () => {
+                    this.setConnStatus(`Connected · ${this.activeBrokerName}`, 'emerald');
+                    subscribeAll();
+                    if (this.isHost) this.republishHostPresence();
+                });
+
+                client.on('offline', () => {
+                    this.setConnStatus("Offline, reconnecting...", 'amber');
+                });
+
+                client.on('message', (topic, payload) => {
+                    if (!this.roomCode || this.roomCode !== code) return;
+                    const text = payload.toString('utf8').trim();
+                    this.handleIncomingMqttMessage(topic, text);
+                });
+            }
+
+            handleIncomingMqttMessage(topic, text) {
+                const stateTopic = this.getTopicState(this.roomCode);
+                const pingTopic = this.getTopicPing(this.roomCode);
+                const playerPrefix = `${TOPIC_PREFIX}/${this.roomCode}/p/`;
+                const claimPrefix = `${TOPIC_PREFIX}/${this.roomCode}/claim/`;
+
+                // Ping wake-up for host
+                if (topic === pingTopic) {
+                    if (this.isHost && this.wsState && this.wsState.status !== 'closed') {
+                        const now = Date.now();
+                        if (now - this.lastPingReplyAt > 400) {
+                            this.lastPingReplyAt = now;
+                            this.republishHostPresence();
+                        }
+                    }
+                    return;
+                }
+
+                // Room state updates
+                if (topic === stateTopic) {
+                    if (!text) return;
+                    try {
+                        const incoming = JSON.parse(text);
+                        if (incoming.status === 'closed') {
+                            if (!this.isHost) {
+                                this.showToast("Host closed the room.", "warning");
+                                this.leaveRoom(true);
+                            }
+                            return;
+                        }
+                        // Check if current user was kicked by host
+                        if (!this.isHost && Array.isArray(incoming.kickedIds) && incoming.kickedIds.includes(this.userId)) {
+                            this.showToast("You were removed from the room by the host.", "warning");
+                            this.leaveRoom(true);
+                            return;
+                        }
+                        this.wsState = incoming;
+                        this.rebuildAndRenderRoom();
+                    } catch (e) {}
+                    return;
+                }
+
+                // Player presence nodes
+                if (topic.startsWith(playerPrefix)) {
+                    const uid = topic.slice(playerPrefix.length);
+                    if (!text) {
+                        if (this.wsPlayers[uid]) {
+                            const leftName = this.wsPlayers[uid].name;
+                            delete this.wsPlayers[uid];
+                            if (this.wsState?.status === 'lobby') {
+                                this.showToast(`${leftName} left the room`, "info");
+                            }
+                            this.rebuildAndRenderRoom();
+                        }
+                        return;
+                    }
+                    try {
+                        const p = JSON.parse(text);
+                        // Ignore kicked players trying to linger
+                        if (Array.isArray(this.wsState?.kickedIds) && this.wsState.kickedIds.includes(uid)) {
+                            return;
+                        }
+                        const isNew = !this.wsPlayers[uid];
+                        const existingStats = this.wsState?.playerStats?.[uid] || this.wsPlayers[uid] || {};
+                        this.wsPlayers[uid] = {
+                            id: uid,
+                            name: p.name || 'Archer',
+                            avatar: p.avatar || '🦊',
+                            isBot: !!p.isBot,
+                            joinedAt: p.joinedAt || Date.now(),
+                            score: existingStats.score || 0
+                        };
+                        if (isNew && uid !== this.userId && this.wsState?.status === 'lobby') {
+                            sfx.join();
+                            this.showToast(`${p.avatar || ''} ${p.name} joined the room!`, "success");
+                        }
+                        this.rebuildAndRenderRoom();
+                    } catch (e) {}
+                    return;
+                }
+
+                // Word shot claims (processed authoritatively by Host)
+                if (topic.startsWith(claimPrefix) && text && this.isHost) {
+                    const claimGameId = topic.slice(claimPrefix.length);
+                    if (!this.wsState || this.wsState.status !== 'playing' || this.wsState.gameId !== claimGameId || this.wsState.isPaused) {
+                        return;
+                    }
+                    try {
+                        const claim = JSON.parse(text);
+                        if (claim && claim.playerId && claim.targetId) {
+                            this.hostProcessWordClaim(claim.playerId, claim.targetId);
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            rebuildAndRenderRoom() {
+                if (!this.wsState) return;
+                const kickedSet = new Set(this.wsState.kickedIds || []);
+                const statsMap = this.wsState.playerStats || {};
+                const mergedPlayers = {};
+
+                Object.entries(this.wsPlayers).forEach(([uid, p]) => {
+                    if (kickedSet.has(uid)) return;
+                    const st = statsMap[uid] || {};
+                    mergedPlayers[uid] = {
+                        ...p,
+                        score: typeof st.score === 'number' ? st.score : (p.score || 0)
+                    };
+                });
+
+                Object.entries(statsMap).forEach(([uid, st]) => {
+                    if (kickedSet.has(uid)) return;
+                    if (!mergedPlayers[uid]) {
+                        mergedPlayers[uid] = {
+                            id: uid,
+                            name: st.name || 'Archer',
+                            avatar: st.avatar || '🤖',
+                            isBot: !!st.isBot,
+                            joinedAt: st.joinedAt || 0,
+                            score: st.score || 0
+                        };
+                    }
+                });
+
+                this.roomData = {
+                    ...this.wsState,
+                    players: mergedPlayers
+                };
+
+                this.renderRoomState(this.roomData);
+                if (!document.getElementById('manage-players-modal')?.classList.contains('hidden')) {
+                    this.renderManagePlayersList();
+                }
+            }
+
+            publishRoomState(patch) {
+                return new Promise((resolve) => {
+                    if (!this.mqttClient || !this.roomCode) {
+                        resolve();
+                        return;
+                    }
+                    this.wsState = { ...(this.wsState || {}), ...patch };
+                    const payload = JSON.stringify(this.wsState);
+                    this.mqttClient.publish(this.getTopicState(this.roomCode), payload, { qos: 1, retain: true }, () => {
+                        this.rebuildAndRenderRoom();
+                        resolve();
+                    });
+                });
+            }
+
+            publishPlayerNode(uid, playerObj) {
+                return new Promise((resolve) => {
+                    if (!this.mqttClient || !this.roomCode) {
+                        resolve();
+                        return;
+                    }
+                    const payload = playerObj ? JSON.stringify(playerObj) : '';
+                    this.mqttClient.publish(this.getTopicPlayer(this.roomCode, uid), payload, { qos: 1, retain: true }, () => {
+                        resolve();
+                    });
+                });
+            }
+
+            gracefulDisconnect() {
+                if (!this.mqttClient || !this.roomCode) return;
+                try {
+                    if (this.isHost) {
+                        this.mqttClient.publish(
+                            this.getTopicState(this.roomCode),
+                            JSON.stringify({ roomCode: this.roomCode, status: 'closed' }),
+                            { qos: 0, retain: true }
+                        );
+                    } else {
+                        this.mqttClient.publish(this.getTopicPlayer(this.roomCode, this.userId), '', { qos: 0, retain: true });
+                    }
+                } catch (e) {}
+            }
+
+            leaveRoom(silent = false) {
+                this.stopHostLoops();
+                if (!silent) this.gracefulDisconnect();
+
+                const clientToClose = this.mqttClient;
+                this.mqttClient = null;
+                setTimeout(() => {
+                    try { clientToClose?.end(true); } catch (e) {}
+                }, 150);
+
+                this.isHost = false;
+                this.roomCode = null;
+                this.roomData = null;
+                this.wsState = null;
+                this.wsPlayers = {};
+                this.lastRenderedStageKey = '';
+                this.lastProcessedShotId = '';
+                this.activeBrokerName = '';
+
+                this.setConnStatus("Multiplayer Ready", 'emerald');
+                this.showView('view-home');
+            }
+
+            // ==================== 6. Create / Join Room / Bots / Host Management ====================
+            async createRoom() {
+                sfx.click();
+                const nickname = this.getValidatedNickname();
+                if (!nickname) return;
+
+                const pwdInput = document.getElementById('input-create-password');
+                const password = pwdInput ? pwdInput.value.trim() : '';
+                if (!password) {
+                    this.showToast("Please set a room password!", "warning");
+                    pwdInput?.focus();
+                    return;
+                }
+
+                const rawTarget = parseInt(document.getElementById('input-target-score')?.value || '10', 10);
+                const targetScore = Math.max(3, Math.min(99, isNaN(rawTarget) ? 10 : rawTarget));
+                const wordLevel = document.getElementById('select-word-level')?.value || 'p34';
+
+                const btn = document.getElementById('btn-create-room');
+                btn.disabled = true;
+                btn.textContent = "⏳ Creating cloud room...";
+                this.setConnStatus("Creating room...", 'amber');
+
+                try {
+                    const { client, broker } = await this.connectBrokerForHost();
+                    const code = String(Math.floor(100000 + Math.random() * 900000));
+
+                    this.isHost = true;
+                    this.roomCode = code;
+                    this.activeBrokerName = broker.name;
+                    this.wsPlayers = {};
+                    this.lastRenderedStageKey = '';
+                    this.lastProcessedShotId = '';
+
+                    const hostPlayer = {
+                        id: this.userId,
+                        name: nickname,
+                        avatar: this.selectedAvatar,
+                        isBot: false,
+                        joinedAt: Date.now(),
+                        score: 0
+                    };
+                    this.wsPlayers[this.userId] = hostPlayer;
+
+                    this.wsState = {
+                        roomCode: code,
+                        password: password,
+                        hostId: this.userId,
+                        hostIsSpectator: false,
+                        targetScore: targetScore,
+                        wordLevel: wordLevel,
+                        spawnSpeed: 'normal',
+                        status: 'lobby',
+                        isPaused: false,
+                        gameId: Date.now().toString(36),
+                        activeTargets: [],
+                        lastShot: null,
+                        winnerId: null,
+                        kickedIds: [],
+                        playerStats: { [this.userId]: hostPlayer }
+                    };
+
+                    this.attachRoomListeners(client, code);
+                    await this.publishPlayerNode(this.userId, hostPlayer);
+                    await this.publishRoomState(this.wsState);
+
+                    this.setConnStatus(`Connected · ${this.activeBrokerName}`, 'emerald');
+                    this.showToast(`Room ${code} created! Share the invite with friends.`, "success");
+                } catch (err) {
+                    console.error(err);
+                    this.setConnStatus("Connection failed", 'rose');
+                    this.showToast(err.message || "Failed to create room", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "🚀 Create Starry Room";
+                }
+            }
+
+            async joinRoom() {
+                sfx.click();
+                const nickname = this.getValidatedNickname();
+                if (!nickname) return;
+
+                const codeInput = document.getElementById('input-join-code');
+                const pwdInput = document.getElementById('input-join-password');
+                const code = (codeInput?.value || '').replace(/\D/g, '').trim();
+                const password = (pwdInput?.value || '').trim();
+
+                if (code.length !== 6) {
+                    this.showToast("Please enter a valid 6-digit room code!", "warning");
+                    codeInput?.focus();
+                    return;
+                }
+                if (!password) {
+                    this.showToast("Please enter the room password!", "warning");
+                    pwdInput?.focus();
+                    return;
+                }
+
+                const btn = document.getElementById('btn-join-room');
+                btn.disabled = true;
+                btn.textContent = "🔍 Searching & verifying...";
+                this.setConnStatus("Searching room...", 'amber');
+
+                try {
+                    const { client, broker, initialState } = await this.findRoomAcrossBrokers(code, 5500);
+
+                    if (initialState.password !== password) {
+                        try { client.end(true); } catch (e) {}
+                        throw new Error("Incorrect room password!");
+                    }
+                    if (Array.isArray(initialState.kickedIds) && initialState.kickedIds.includes(this.userId)) {
+                        try { client.end(true); } catch (e) {}
+                        throw new Error("You were removed from this room by the host.");
+                    }
+
+                    const existingStats = initialState.playerStats || {};
+                    const isReturningPlayer = !!existingStats[this.userId];
+                    if (initialState.status !== 'lobby' && !isReturningPlayer) {
+                        try { client.end(true); } catch (e) {}
+                        throw new Error("Match already started! Wait for the next round.");
+                    }
+                    if (!isReturningPlayer && Object.keys(existingStats).length >= 30) {
+                        try { client.end(true); } catch (e) {}
+                        throw new Error("Room is full (max 30 players)!");
+                    }
+
+                    this.isHost = (initialState.hostId === this.userId);
+                    this.roomCode = code;
+                    this.activeBrokerName = broker.name;
+                    this.wsState = initialState;
+                    this.wsPlayers = {};
+                    this.lastRenderedStageKey = '';
+                    this.lastProcessedShotId = initialState.lastShot?.shotId || '';
+
+                    const myPlayer = {
+                        id: this.userId,
+                        name: nickname,
+                        avatar: this.selectedAvatar,
+                        isBot: false,
+                        joinedAt: Date.now(),
+                        score: existingStats[this.userId]?.score || 0
+                    };
+                    this.wsPlayers[this.userId] = myPlayer;
+
+                    this.attachRoomListeners(client, code);
+                    await this.publishPlayerNode(this.userId, myPlayer);
+                    await new Promise(r => setTimeout(r, 220));
+                    this.rebuildAndRenderRoom();
+
+                    this.setConnStatus(`Connected · ${this.activeBrokerName}`, 'emerald');
+                    sfx.join();
+                    this.showToast(`Joined room ${code}!`, "success");
+                } catch (err) {
+                    console.warn(err);
+                    this.setConnStatus("Multiplayer Ready", 'emerald');
+                    this.showToast(err.message || "Failed to join room", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "🎯 Verify & Join Room";
+                }
+            }
+
+            async updateHostSettings() {
+                if (!this.isHost || !this.wsState) return;
+                const rawTarget = parseInt(document.getElementById('lobby-target-score-input')?.value || '10', 10);
+                const targetScore = Math.max(3, Math.min(99, isNaN(rawTarget) ? 10 : rawTarget));
+                const wordLevel = document.getElementById('lobby-word-level-select')?.value || 'p34';
+                const spawnSpeed = document.getElementById('lobby-speed-select')?.value || 'normal';
+
+                await this.publishRoomState({ targetScore, wordLevel, spawnSpeed });
+            }
+
+            async toggleHostSpectator(isSpectator) {
+                if (!this.isHost || !this.wsState) return;
+                sfx.click();
+                await this.publishRoomState({ hostIsSpectator: !!isSpectator });
+                this.showToast(
+                    isSpectator
+                        ? "Spectator Mode ON: You will watch & manage without playing."
+                        : "Spectator Mode OFF: You will join the typing battle!",
+                    "info"
+                );
+            }
+
+            async addBotPlayer() {
+                if (!this.isHost || !this.roomData) return;
+                sfx.click();
+
+                const currentCount = Object.keys(this.roomData.players || {}).length;
+                if (currentCount >= 30) {
+                    this.showToast("Room reached 30-player limit!", "warning");
+                    return;
+                }
+
+                const existingNames = new Set(Object.values(this.roomData.players || {}).map(p => p.name));
+                const availNames = BOT_NAMES.filter(n => !existingNames.has(n));
+                const botName = availNames.length > 0
+                    ? availNames[Math.floor(Math.random() * availNames.length)]
+                    : `Bot#${Math.floor(10 + Math.random() * 89)}`;
+                const botAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+                const botId = `bot_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+
+                const botPlayer = {
+                    id: botId,
+                    name: botName,
+                    avatar: botAvatar,
+                    isBot: true,
+                    joinedAt: Date.now(),
+                    score: 0
+                };
+
+                this.wsPlayers[botId] = botPlayer;
+                await this.publishPlayerNode(botId, botPlayer);
+
+                const updatedStats = { ...(this.wsState.playerStats || {}), [botId]: botPlayer };
+                await this.publishRoomState({ playerStats: updatedStats });
+                this.showToast(`🤖 ${botName} joined the room!`, "success");
+            }
+
+            confirmKickPlayer(playerId) {
+                if (!this.isHost || !this.roomData || playerId === this.userId) return;
+                const p = (this.roomData.players || {})[playerId];
+                if (!p) return;
+                sfx.click();
+                this.showConfirm(
+                    "Remove Player",
+                    `Remove ${p.avatar} ${p.name} from the room?`,
+                    () => this.kickPlayer(playerId)
+                );
+            }
+
+            async kickPlayer(playerId) {
+                if (!this.isHost || !this.wsState || playerId === this.userId) return;
+                const p = (this.roomData?.players || {})[playerId];
+                const name = p ? p.name : 'Player';
+
+                delete this.wsPlayers[playerId];
+                await this.publishPlayerNode(playerId, null);
+
+                const updatedStats = { ...(this.wsState.playerStats || {}) };
+                delete updatedStats[playerId];
+
+                const kickedIds = Array.from(new Set([...(this.wsState.kickedIds || []), playerId]));
+                await this.publishRoomState({
+                    playerStats: updatedStats,
+                    kickedIds
+                });
+                this.showToast(`Removed ${name} from the room.`, "info");
+            }
+
+            openManagePlayersModal() {
+                if (!this.isHost) return;
+                sfx.click();
+                this.renderManagePlayersList();
+                document.getElementById('manage-players-modal')?.classList.remove('hidden');
+            }
+
+            closeManagePlayersModal() {
+                document.getElementById('manage-players-modal')?.classList.add('hidden');
+            }
+
+            renderManagePlayersList() {
+                const listEl = document.getElementById('manage-players-list');
+                if (!listEl || !this.roomData) return;
+
+                const playersArr = Object.values(this.roomData.players || {})
+                    .filter(p => p.id !== this.roomData.hostId)
+                    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+                if (playersArr.length === 0) {
+                    listEl.innerHTML = `<div class="text-center text-xs text-indigo-300 py-6">No other players or bots in the room yet.</div>`;
+                    return;
+                }
+
+                listEl.innerHTML = '';
+                playersArr.forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = "flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/5 border border-white/10";
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="text-2xl">${this.escapeHtml(p.avatar)}</span>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${this.escapeHtml(p.name)}</div>
+                                <div class="text-[11px] text-indigo-300">${p.isBot ? '🤖 Bot' : '👤 Player'} · ${p.score || 0} pts</div>
+                            </div>
+                        </div>
+                        <button onclick="app.confirmKickPlayer('${this.escapeHtml(p.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/45 border border-rose-400/40 text-rose-200 text-xs font-black transition shrink-0">
+                            ✕ Remove
+                        </button>
+                    `;
+                    listEl.appendChild(row);
+                });
+            }
+
+            // ==================== 7. View Rendering Dispatcher ====================
+            getActiveParticipants(data) {
+                const all = Object.values(data.players || {});
+                return all.filter(p => !(data.hostIsSpectator && p.id === data.hostId));
+            }
+
+            renderRoomState(data) {
+                if (!data) return;
+                const stageKey = `${data.status}_${data.gameId}`;
+
+                if (data.status === 'lobby') {
+                    if (this.lastRenderedStageKey !== stageKey) {
+                        this.stopHostLoops();
+                        this.showView('view-lobby');
+                        this.lastRenderedStageKey = stageKey;
+                    }
+                    this.renderLobby(data);
+                } else if (data.status === 'playing') {
+                    if (this.lastRenderedStageKey !== stageKey) {
+                        this.lastRenderedStageKey = stageKey;
+                        this.showView('view-game');
+                        const input = document.getElementById('typing-input');
+                        if (input) input.value = '';
+                        this.toggleClearButton('');
+                    }
+                    this.renderGameView(data);
+                } else if (data.status === 'podium') {
+                    if (this.lastRenderedStageKey !== stageKey) {
+                        this.stopHostLoops();
+                        this.lastRenderedStageKey = stageKey;
+                        this.showView('view-podium');
+                        this.renderPodium(data);
+                    }
+                }
+            }
+
+            renderLobby(data) {
+                document.getElementById('lobby-room-code').textContent = data.roomCode;
+                document.getElementById('lobby-room-password').textContent = data.password;
+                document.getElementById('lobby-target-score-badge').textContent = String(data.targetScore || 10);
+
+                const playersArr = Object.values(data.players || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+                document.getElementById('lobby-player-count').textContent = String(playersArr.length);
+
+                const hostControls = document.getElementById('host-controls');
+                const guestBanner = document.getElementById('guest-waiting-banner');
+                if (this.isHost) {
+                    hostControls.classList.remove('hidden');
+                    guestBanner.classList.add('hidden');
+                    const targetIn = document.getElementById('lobby-target-score-input');
+                    if (targetIn && document.activeElement !== targetIn) targetIn.value = String(data.targetScore || 10);
+                    const lvlSel = document.getElementById('lobby-word-level-select');
+                    if (lvlSel) lvlSel.value = data.wordLevel || 'p34';
+                    const spdSel = document.getElementById('lobby-speed-select');
+                    if (spdSel) spdSel.value = data.spawnSpeed || 'normal';
+                    const specChk = document.getElementById('host-spectator-checkbox');
+                    if (specChk) specChk.checked = !!data.hostIsSpectator;
+                } else {
+                    hostControls.classList.add('hidden');
+                    guestBanner.classList.remove('hidden');
+                }
+
+                const grid = document.getElementById('lobby-players-grid');
+                grid.innerHTML = '';
+                playersArr.forEach(p => {
+                    const isRoomHost = p.id === data.hostId;
+                    const isMe = p.id === this.userId;
+                    const isSpectatingHost = isRoomHost && !!data.hostIsSpectator;
+
+                    const card = document.createElement('div');
+                    card.className = `relative p-3 rounded-2xl border flex flex-col items-center text-center transition ${
+                        isSpectatingHost
+                            ? 'bg-cyan-500/15 border-cyan-400/50'
+                            : isMe
+                                ? 'bg-amber-400/20 border-amber-400/60 shadow-md'
+                                : 'bg-white/8 border-white/12'
+                    }`;
+
+                    const kickBtnHtml = (this.isHost && !isRoomHost)
+                        ? `<button onclick="app.confirmKickPlayer('${this.escapeHtml(p.id)}')" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-500/25 hover:bg-rose-500/70 text-rose-200 hover:text-white text-[11px] font-black flex items-center justify-center transition" title="Remove player">✕</button>`
+                        : '';
+
+                    card.innerHTML = `
+                        ${kickBtnHtml}
+                        <div class="text-3xl sm:text-4xl mb-1">${this.escapeHtml(p.avatar)}</div>
+                        <div class="text-xs sm:text-sm font-bold text-white truncate w-full">${this.escapeHtml(p.name)}</div>
+                        <div class="mt-1 flex flex-wrap items-center justify-center gap-1 text-[10px] font-bold">
+                            ${isRoomHost ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/30 text-amber-200">👑 Host</span>` : ''}
+                            ${isSpectatingHost ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/35 text-cyan-200">👁️ Spectator</span>` : ''}
+                            ${p.isBot ? `<span class="px-1.5 py-0.5 rounded bg-purple-500/40 text-purple-200">🤖 Bot</span>` : ''}
+                            ${isMe && !isRoomHost ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/30 text-cyan-200">You</span>` : ''}
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+
+            // ==================== 8. Core Gameplay: Starry Sky Word Spawning & Archery ====================
+            async startGame() {
+                if (!this.isHost || !this.roomData) return;
+                sfx.click();
+
+                const activePlayers = this.getActiveParticipants(this.roomData);
+                if (activePlayers.length < 1) {
+                    this.showToast("Need at least 1 active player (or add a Bot) to start!", "warning");
+                    return;
+                }
+
+                const rawTarget = parseInt(document.getElementById('lobby-target-score-input')?.value || String(this.roomData.targetScore || 10), 10);
+                const targetScore = Math.max(3, Math.min(99, isNaN(rawTarget) ? 10 : rawTarget));
+                const wordLevel = document.getElementById('lobby-word-level-select')?.value || 'p34';
+                const spawnSpeed = document.getElementById('lobby-speed-select')?.value || 'normal';
+                const newGameId = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+                const resetStats = {};
+                Object.entries(this.roomData.players || {}).forEach(([pid, p]) => {
+                    resetStats[pid] = {
+                        id: pid,
+                        name: p.name,
+                        avatar: p.avatar,
+                        isBot: !!p.isBot,
+                        joinedAt: p.joinedAt || Date.now(),
+                        score: 0
+                    };
+                });
+
+                this.recentWords = [];
+                this.lastProcessedShotId = '';
+
+                // Spawn initial 3 celestial words right away
+                const initialTargets = [];
+                for (let i = 0; i < 3; i++) {
+                    const t = this.createWordTarget(wordLevel, initialTargets);
+                    if (t) initialTargets.push(t);
+                }
+
+                await this.publishRoomState({
+                    status: 'playing',
+                    isPaused: false,
+                    gameId: newGameId,
+                    targetScore,
+                    wordLevel,
+                    spawnSpeed,
+                    activeTargets: initialTargets,
+                    lastShot: null,
+                    winnerId: null,
+                    playerStats: resetStats
+                });
+
+                this.startHostLoops();
+            }
+
+            getWordPool(level) {
+                if (level === 'p12') return WORD_BANKS.p12;
+                if (level === 'p34') return WORD_BANKS.p34;
+                if (level === 'p56') return WORD_BANKS.p56;
+                return [...WORD_BANKS.p12, ...WORD_BANKS.p34, ...WORD_BANKS.p56];
+            }
+
+            createWordTarget(level, existingTargets) {
+                const pool = this.getWordPool(level);
+                const activeWords = new Set(existingTargets.map(t => t.word.toLowerCase()));
+                const recentSet = new Set(this.recentWords.slice(-24));
+
+                let candidates = pool.filter(w => !activeWords.has(w) && !recentSet.has(w));
+                if (candidates.length === 0) {
+                    candidates = pool.filter(w => !activeWords.has(w));
+                }
+                if (candidates.length === 0) return null;
+
+                const word = candidates[Math.floor(Math.random() * candidates.length)];
+                this.recentWords.push(word);
+                if (this.recentWords.length > 40) this.recentWords.shift();
+
+                // Pick a non-overlapping position in the sky (x: 15..85%, y: 20..80%)
+                let bestX = 50;
+                let bestY = 50;
+                let bestDist = -1;
+
+                for (let attempt = 0; attempt < 24; attempt++) {
+                    const x = 15 + Math.random() * 70;
+                    const y = 20 + Math.random() * 60;
+                    let minDist = 999;
+                    for (const ex of existingTargets) {
+                        const dx = (x - ex.x) * 1.15;
+                        const dy = (y - ex.y) * 1.45;
+                        const d = Math.hypot(dx, dy);
+                        if (d < minDist) minDist = d;
+                    }
+                    if (minDist > bestDist) {
+                        bestDist = minDist;
+                        bestX = x;
+                        bestY = y;
+                    }
+                    if (minDist >= 24) break;
+                }
+
+                return {
+                    id: 'w_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                    word,
+                    x: Math.round(bestX * 10) / 10,
+                    y: Math.round(bestY * 10) / 10,
+                    style: Math.floor(Math.random() * 5),
+                    spawnedAt: Date.now()
+                };
+            }
+
+            startHostLoops() {
+                this.stopHostLoops();
+                if (!this.isHost || !this.wsState) return;
+
+                const speedMap = {
+                    chill: { interval: 2600, maxWords: 5 },
+                    normal: { interval: 1850, maxWords: 6 },
+                    fast: { interval: 1200, maxWords: 7 }
+                };
+                const cfg = speedMap[this.wsState.spawnSpeed || 'normal'] || speedMap.normal;
+
+                this.hostSpawnTimer = setInterval(() => {
+                    if (!this.isHost || !this.wsState || this.wsState.status !== 'playing' || this.wsState.isPaused) return;
+                    const current = [...(this.wsState.activeTargets || [])];
+                    if (current.length < cfg.maxWords) {
+                        const newTarget = this.createWordTarget(this.wsState.wordLevel || 'p34', current);
+                        if (newTarget) {
+                            current.push(newTarget);
+                            this.publishRoomState({ activeTargets: current });
+                        }
+                    }
+                }, cfg.interval);
+
+                // Bots type words naturally every 2.2 - 3.6 seconds
+                this.hostBotTimer = setInterval(() => {
+                    if (!this.isHost || !this.wsState || this.wsState.status !== 'playing' || this.wsState.isPaused) return;
+                    const targets = this.wsState.activeTargets || [];
+                    if (targets.length === 0) return;
+
+                    const bots = Object.values(this.roomData?.players || {}).filter(p => p.isBot);
+                    if (bots.length === 0) return;
+
+                    if (Math.random() < 0.62) {
+                        const bot = bots[Math.floor(Math.random() * bots.length)];
+                        // Prefer older words so humans get a fair chance first
+                        const sortedTargets = [...targets].sort((a, b) => (a.spawnedAt || 0) - (b.spawnedAt || 0));
+                        const pick = sortedTargets[0];
+                        if (pick && (Date.now() - (pick.spawnedAt || 0)) > 1700) {
+                            this.hostProcessWordClaim(bot.id, pick.id);
+                        }
+                    }
+                }, 2400);
+            }
+
+            stopHostLoops() {
+                if (this.hostSpawnTimer) {
+                    clearInterval(this.hostSpawnTimer);
+                    this.hostSpawnTimer = null;
+                }
+                if (this.hostBotTimer) {
+                    clearInterval(this.hostBotTimer);
+                    this.hostBotTimer = null;
+                }
+            }
+
+            async hostProcessWordClaim(playerId, targetId) {
+                if (!this.isHost || !this.wsState || this.wsState.status !== 'playing' || this.wsState.isPaused) return;
+                if (this.wsState.hostIsSpectator && playerId === this.wsState.hostId) return;
+
+                const targets = [...(this.wsState.activeTargets || [])];
+                const idx = targets.findIndex(t => t.id === targetId);
+                if (idx === -1) return; // Already shot by someone else!
+
+                const hitTarget = targets[idx];
+                targets.splice(idx, 1);
+
+                const updatedStats = JSON.parse(JSON.stringify(this.roomData?.players || this.wsState.playerStats || {}));
+                if (!updatedStats[playerId]) return;
+
+                updatedStats[playerId].score = (updatedStats[playerId].score || 0) + 1;
+                const newScore = updatedStats[playerId].score;
+                const targetScore = this.wsState.targetScore || 10;
+
+                // Keep the sky lively: if fewer than 2 words remain, immediately spawn one
+                if (targets.length < 2 && newScore < targetScore) {
+                    const replacement = this.createWordTarget(this.wsState.wordLevel || 'p34', targets);
+                    if (replacement) targets.push(replacement);
+                }
+
+                const shotEvent = {
+                    shotId: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                    playerId,
+                    playerName: updatedStats[playerId].name,
+                    playerAvatar: updatedStats[playerId].avatar,
+                    targetId: hitTarget.id,
+                    word: hitTarget.word,
+                    x: hitTarget.x,
+                    y: hitTarget.y
+                };
+
+                const hasWinner = newScore >= targetScore;
+
+                await this.publishRoomState({
+                    activeTargets: targets,
+                    playerStats: updatedStats,
+                    lastShot: shotEvent
+                });
+
+                if (hasWinner) {
+                    this.stopHostLoops();
+                    setTimeout(() => {
+                        if (this.isHost && this.wsState?.status === 'playing') {
+                            this.publishRoomState({
+                                status: 'podium',
+                                winnerId: playerId
+                            });
+                        }
+                    }, 900);
+                }
+            }
+
+            async togglePauseGame() {
+                if (!this.isHost || !this.wsState || this.wsState.status !== 'playing') return;
+                sfx.click();
+                await this.publishRoomState({ isPaused: !this.wsState.isPaused });
+            }
+
+            confirmEndMatchNow() {
+                if (!this.isHost || !this.wsState) return;
+                sfx.click();
+                this.showConfirm("End Match Now", "Finish the current battle and go to the podium?", () => {
+                    this.stopHostLoops();
+                    this.publishRoomState({ status: 'podium' });
+                });
+            }
+
+            // ==================== 9. Typing Input & Live Prefix Highlighting ====================
+            setupTypingListener() {
+                const input = document.getElementById('typing-input');
+                if (!input) return;
+
+                input.addEventListener('input', () => {
+                    this.toggleClearButton(input.value);
+                    this.evaluateTypedInput(input.value, false);
+                });
+
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        const matched = this.evaluateTypedInput(input.value, true);
+                        if (!matched) {
+                            input.value = '';
+                            this.toggleClearButton('');
+                            this.updatePrefixHighlights('');
+                        }
+                    } else if (e.key === 'Escape') {
+                        input.value = '';
+                        this.toggleClearButton('');
+                        this.updatePrefixHighlights('');
+                    }
+                });
+            }
+
+            toggleClearButton(val) {
+                const btn = document.getElementById('btn-clear-typing');
+                if (!btn) return;
+                if (val && val.length > 0) btn.classList.remove('hidden');
+                else btn.classList.add('hidden');
+            }
+
+            clearTypingInput() {
+                sfx.click();
+                const input = document.getElementById('typing-input');
+                if (input) {
+                    input.value = '';
+                    input.focus();
+                }
+                this.toggleClearButton('');
+                this.updatePrefixHighlights('');
+            }
+
+            focusTypingInput() {
+                if (!this.roomData || this.roomData.status !== 'playing') return;
+                if (this.isHost && this.roomData.hostIsSpectator) return;
+                const input = document.getElementById('typing-input');
+                if (input && document.activeElement !== input) {
+                    input.focus();
+                }
+            }
+
+            evaluateTypedInput(rawVal) {
+                if (!this.roomData || this.roomData.status !== 'playing' || this.roomData.isPaused) return false;
+                if (this.isHost && this.roomData.hostIsSpectator) return false;
+
+                const clean = String(rawVal || '').trim().toLowerCase();
+                this.updatePrefixHighlights(clean);
+                if (!clean) return false;
+
+                const targets = this.roomData.activeTargets || [];
+                const input = document.getElementById('typing-input');
+
+                // Check for exact match (case-insensitive)
+                const exactMatch = targets.find(t => t.word.toLowerCase() === clean);
+                if (exactMatch) {
+                    if (input) input.value = '';
+                    this.toggleClearButton('');
+                    this.updatePrefixHighlights('');
+
+                    const badge = document.getElementById('input-status-badge');
+                    if (badge) {
+                        badge.textContent = "🔥 Shot!";
+                        setTimeout(() => { if (badge) badge.textContent = "🏹 Ready"; }, 450);
+                    }
+
+                    if (this.isHost) {
+                        this.hostProcessWordClaim(this.userId, exactMatch.id);
+                    } else if (this.mqttClient && this.roomCode) {
+                        this.mqttClient.publish(
+                            this.getTopicClaim(this.roomCode, this.roomData.gameId),
+                            JSON.stringify({ playerId: this.userId, targetId: exactMatch.id, ts: Date.now() }),
+                            { qos: 1, retain: false }
+                        );
+                    }
+                    return true;
+                }
+                return false;
+            }
+
+            updatePrefixHighlights(typedLower) {
+                const layer = document.getElementById('targets-layer');
+                if (!layer) return;
+
+                Array.from(layer.children).forEach(orb => {
+                    const word = orb.dataset.word || '';
+                    const wordEl = orb.querySelector('.orb-word');
+                    if (!wordEl) return;
+
+                    if (typedLower && word.toLowerCase().startsWith(typedLower)) {
+                        const matchedPart = word.slice(0, typedLower.length);
+                        const restPart = word.slice(typedLower.length);
+                        wordEl.innerHTML = `<span class="orb-prefix-match">${this.escapeHtml(matchedPart)}</span>${this.escapeHtml(restPart)}`;
+                        orb.classList.add('orb-locked');
+                    } else {
+                        wordEl.textContent = word;
+                        orb.classList.remove('orb-locked');
+                    }
+                });
+            }
+
+            // ==================== 10. Game View Rendering & Arrow FX ====================
+            renderGameView(data) {
+                document.getElementById('hud-target-score').textContent = String(data.targetScore || 10);
+                document.getElementById('hud-level-badge').textContent = LEVEL_LABELS[data.wordLevel || 'p34'] || LEVEL_LABELS.p34;
+
+                const isSpectating = this.isHost && !!data.hostIsSpectator;
+                document.getElementById('hud-spectator-pill').classList.toggle('hidden', !isSpectating);
+                document.getElementById('hud-btn-manage').classList.toggle('hidden', !this.isHost);
+                document.getElementById('player-typing-bar').classList.toggle('hidden', isSpectating);
+                document.getElementById('spectator-control-bar').classList.toggle('hidden', !isSpectating);
+                document.getElementById('game-paused-overlay').classList.toggle('hidden', !data.isPaused);
+
+                const pauseBtn = document.getElementById('btn-toggle-pause');
+                if (pauseBtn) {
+                    pauseBtn.textContent = data.isPaused ? "▶️ Resume" : "⏸️ Pause";
+                }
+
+                // Trigger golden arrow animation if a new shot occurred
+                if (data.lastShot && data.lastShot.shotId && data.lastShot.shotId !== this.lastProcessedShotId) {
+                    this.lastProcessedShotId = data.lastShot.shotId;
+                    this.triggerArrowAnimation(data.lastShot);
+                }
+
+                this.renderSkyOrbs(data.activeTargets || []);
+                this.renderBottomPlayersStrip(data);
+
+                // Re-apply prefix highlight for currently typed text
+                const input = document.getElementById('typing-input');
+                if (input && input.value) {
+                    this.updatePrefixHighlights(input.value.trim().toLowerCase());
+                }
+            }
+
+            triggerArrowAnimation(shot) {
+                const arena = document.getElementById('sky-arena');
+                if (!arena) return;
+                const arenaRect = arena.getBoundingClientRect();
+
+                // Find exact screen coordinates of the target orb (or fallback to percentage)
+                const orbEl = document.querySelector(`#targets-layer [data-target-id="${shot.targetId}"]`);
+                let endX = arenaRect.left + (shot.x / 100) * arenaRect.width;
+                let endY = arenaRect.top + (shot.y / 100) * arenaRect.height;
+                if (orbEl) {
+                    const orbRect = orbEl.getBoundingClientRect();
+                    endX = orbRect.left + orbRect.width / 2;
+                    endY = orbRect.top + orbRect.height / 2;
+                }
+
+                // Find start coordinates from the shooter's bottom player card
+                const cardEl = document.querySelector(`#bottom-players-strip [data-player-id="${shot.playerId}"]`);
+                let startX = window.innerWidth / 2;
+                let startY = arenaRect.bottom + 12;
+                if (cardEl) {
+                    const cardRect = cardEl.getBoundingClientRect();
+                    startX = Math.max(24, Math.min(window.innerWidth - 24, cardRect.left + cardRect.width / 2));
+                    startY = cardRect.top + 8;
+                }
+
+                sfx.bowShoot();
+                this.fxEngine.launchArrow(
+                    startX, startY, endX, endY,
+                    `${shot.playerAvatar || '🏹'} +1`,
+                    () => sfx.sunHit()
+                );
+            }
+
+            renderSkyOrbs(activeTargets) {
+                const layer = document.getElementById('targets-layer');
+                if (!layer) return;
+
+                const activeIdSet = new Set(activeTargets.map(t => t.id));
+                Array.from(layer.children).forEach(child => {
+                    if (!activeIdSet.has(child.dataset.targetId)) {
+                        child.remove();
+                    }
+                });
+
+                activeTargets.forEach(t => {
+                    if (layer.querySelector(`[data-target-id="${t.id}"]`)) return;
+                    const orb = document.createElement('div');
+                    orb.className = `celestial-orb orb-style-${t.style % 5}`;
+                    orb.dataset.targetId = t.id;
+                    orb.dataset.word = t.word;
+                    orb.dataset.rawX = String(t.x);
+                    orb.dataset.rawY = String(t.y);
+                    orb.style.left = `${t.x}%`;
+                    orb.style.top = `${t.y}%`;
+                    orb.innerHTML = `
+                        <div class="celestial-core">
+                            <div class="celestial-corona"></div>
+                            <div class="celestial-ring"></div>
+                            <span class="orb-word">${this.escapeHtml(t.word)}</span>
+                        </div>
+                    `;
+                    layer.appendChild(orb);
+                });
+
+                this.updateSkyLayoutAndOrbs();
+            }
+
+            renderBottomPlayersStrip(data) {
+                const strip = document.getElementById('bottom-players-strip');
+                if (!strip) return;
+
+                const targetScore = data.targetScore || 10;
+                const playersArr = this.getActiveParticipants(data)
+                    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+                const topScore = playersArr.reduce((max, p) => Math.max(max, p.score || 0), 0);
+
+                strip.innerHTML = '';
+                playersArr.forEach(p => {
+                    const isMe = p.id === this.userId;
+                    const isRoomHost = p.id === data.hostId;
+                    const score = p.score || 0;
+                    const isLeader = topScore > 0 && score === topScore;
+                    const pct = Math.min(100, Math.round((score / targetScore) * 100));
+
+                    const card = document.createElement('div');
+                    card.dataset.playerId = p.id;
+                    card.className = `player-score-card shrink-0 min-w-[132px] sm:min-w-[154px] px-3 py-2 rounded-2xl border transition-all flex flex-col justify-between ${
+                        isMe
+                            ? 'bg-amber-400/18 border-amber-400/80 shadow-[0_0_16px_rgba(251,191,36,0.22)]'
+                            : isLeader
+                                ? 'bg-indigo-500/20 border-cyan-400/60'
+                                : 'bg-white/8 border-white/15'
+                    }`;
+
+                    card.innerHTML = `
+                        <div class="player-card-header flex items-center gap-2 mb-1.5">
+                            <span class="player-card-avatar text-2xl sm:text-3xl leading-none shrink-0">${this.escapeHtml(p.avatar)}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1">
+                                    <span class="player-card-name text-xs sm:text-sm font-black text-white truncate">${this.escapeHtml(p.name)}</span>
+                                    ${isLeader ? '<span class="text-[10px]" title="Leader">🏆</span>' : ''}
+                                    ${isRoomHost ? '<span class="text-[10px]" title="Host">👑</span>' : ''}
+                                    ${p.isBot ? '<span class="text-[10px]" title="Bot">🤖</span>' : ''}
+                                    ${isMe ? '<span class="px-1 rounded bg-amber-400/30 text-amber-200 text-[9px] font-black shrink-0">You</span>' : ''}
+                                </div>
+                                <div class="text-xs font-black text-amber-300 leading-tight">
+                                    ${score} <span class="text-[10px] text-indigo-300 font-bold">/ ${targetScore}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="player-card-progress w-full h-1.5 rounded-full bg-slate-900/90 overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 rounded-full transition-all duration-300" style="width: ${pct}%;"></div>
+                        </div>
+                    `;
+                    strip.appendChild(card);
+                });
+            }
+
+            // ==================== 11. Podium & Confetti ====================
+            renderPodium(data) {
+                sfx.podium();
+                this.startConfetti();
+
+                const sorted = this.getActiveParticipants(data).sort((a, b) => {
+                    if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+                    return (a.joinedAt || 0) - (b.joinedAt || 0);
+                });
+
+                const winner = sorted[0];
+                const subEl = document.getElementById('podium-winner-subtitle');
+                if (subEl && winner) {
+                    subEl.textContent = `${winner.avatar} ${winner.name} conquered the starry sky with ${winner.score || 0} points!`;
+                }
+
+                const setSlot = (rank, player) => {
+                    const card = document.getElementById(`podium-${rank}-card`);
+                    if (!player) {
+                        if (card) card.classList.add('invisible');
+                        return;
+                    }
+                    if (card) card.classList.remove('invisible');
+                    document.getElementById(`podium-${rank}-avatar`).textContent = player.avatar || '🏅';
+                    document.getElementById(`podium-${rank}-name`).textContent = player.name || '-';
+                    document.getElementById(`podium-${rank}-score`).textContent = `${player.score || 0} pts`;
+                };
+
+                setSlot(1, sorted[0]);
+                setSlot(2, sorted[1]);
+                setSlot(3, sorted[2]);
+
+                const listEl = document.getElementById('final-rankings-list');
+                listEl.innerHTML = '';
+                sorted.forEach((p, idx) => {
+                    const isMe = p.id === this.userId;
+                    const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                    const row = document.createElement('div');
+                    row.className = `flex items-center justify-between p-3 rounded-2xl border ${
+                        isMe ? 'bg-amber-400/20 border-amber-400/60' : 'bg-white/5 border-white/10'
+                    }`;
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 text-center font-black text-sm">${medal}</span>
+                            <span class="text-2xl">${this.escapeHtml(p.avatar)}</span>
+                            <div class="min-w-0">
+                                <div class="text-sm font-black text-white truncate">${this.escapeHtml(p.name)}</div>
+                                <div class="text-[11px] text-indigo-300">${p.isBot ? '🤖 Bot' : '🏹 Star Archer'}</div>
+                            </div>
+                        </div>
+                        <div class="text-lg font-black text-amber-300 shrink-0">${p.score || 0} pts</div>
+                    `;
+                    listEl.appendChild(row);
+                });
+
+                const restartBtn = document.getElementById('podium-host-restart-btn');
+                const guestWait = document.getElementById('podium-guest-wait-text');
+                if (this.isHost) {
+                    restartBtn.classList.remove('hidden');
+                    guestWait.classList.add('hidden');
+                } else {
+                    restartBtn.classList.add('hidden');
+                    guestWait.classList.remove('hidden');
+                }
+            }
+
+            async returnToLobby() {
+                if (!this.isHost || !this.roomData) return;
+                sfx.click();
+                this.stopHostLoops();
+                await this.publishRoomState({
+                    status: 'lobby',
+                    isPaused: false,
+                    activeTargets: [],
+                    lastShot: null,
+                    winnerId: null
+                });
+            }
+
+            startConfetti() {
+                const canvas = document.getElementById('confetti-canvas');
+                if (!canvas) return;
+                this.stopConfetti();
+                canvas.classList.remove('hidden');
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+
+                const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a78bfa', '#fb7185'];
+                const pieces = Array.from({ length: 95 }, () => ({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    w: 7 + Math.random() * 7,
+                    h: 4 + Math.random() * 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vy: 2.2 + Math.random() * 3.2,
+                    vx: (Math.random() - 0.5) * 1.8,
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 0.16
+                }));
+
+                const tick = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    pieces.forEach(p => {
+                        p.y += p.vy;
+                        p.x += p.vx;
+                        p.rot += p.vrot;
+                        if (p.y > canvas.height + 20) {
+                            p.y = -20;
+                            p.x = Math.random() * canvas.width;
+                        }
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate(p.rot);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                        ctx.restore();
+                    });
+                    this.confettiAnimId = requestAnimationFrame(tick);
+                };
+                this.confettiAnimId = requestAnimationFrame(tick);
+            }
+
+            stopConfetti() {
+                if (this.confettiAnimId) {
+                    cancelAnimationFrame(this.confettiAnimId);
+                    this.confettiAnimId = null;
+                }
+                const canvas = document.getElementById('confetti-canvas');
+                if (canvas) canvas.classList.add('hidden');
+            }
+        }
+
+        // Start Application on Window Load
+        window.onload = function () {
+            window.app = new HouyiWordArcherApp();
+        };
+    </script>
+</body>
+</html>
