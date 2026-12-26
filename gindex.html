@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>G's party games</title>
+  <style>
+    :root {
+      --bg: #0c0c0e;
+      --surface: #16161a;
+      --surface-active: #202026;
+      --border: #26262e;
+      --text-primary: #f4f4f6;
+      --text-secondary: #8e8e98;
+      --accent: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", "Noto Sans TC", "Helvetica Neue", sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0 32px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px 20px;
+    }
+
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .lang-toggle {
+      background: var(--surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .lang-toggle:active {
+      background: var(--surface-active);
+      color: var(--text-primary);
+    }
+
+    .lang-toggle span.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .game-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .game-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 16.66vh;
+      height: calc(100dvh / 6);
+      min-height: 88px;
+      padding: 0 24px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .game-card:hover {
+      border-color: #3a3a46;
+    }
+
+    .game-card:active {
+      transform: scale(0.985);
+      background-color: var(--surface-active);
+    }
+
+    .game-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .game-index {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      letter-spacing: 0.08em;
+    }
+
+    .game-title {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .game-arrow {
+      color: var(--text-secondary);
+      font-size: 1.2rem;
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .game-card:hover .game-arrow,
+    .game-card:active .game-arrow {
+      color: var(--accent);
+      transform: translateX(3px);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 class="brand">G's party games</h1>
+      <button id="langToggle" class="lang-toggle" type="button" aria-label="Switch language">
+        <span data-lang="zh">中</span> / <span data-lang="en">EN</span>
+      </button>
+    </header>
+
+    <main id="gameList" class="game-list" aria-label="Party Games"></main>
+  </div>
+
+  <script>
+    // 日後新增遊戲只需在此陣列加入新項目
+    const GAMES = [
+      {
+        href: "dng.html",
+        title: { zh: "靈魂畫家", en: "Draw & Guess" }
+      },
+      {
+        href: "spyfall.html",
+        title: { zh: "誰是間諜", en: "Spyfall" }
+      },
+      {
+        href: "customquiz.html",
+        title: { zh: "互相猜疑", en: "Mutual Suspicion" }
+      }
+    ];
+
+    let currentLang = localStorage.getItem("gpg_lang") || "zh";
+
+    const gameListEl = document.getElementById("gameList");
+    const langToggleEl = document.getElementById("langToggle");
+
+    function render() {
+      document.documentElement.lang = currentLang === "zh" ? "zh-HK" : "en";
+
+      langToggleEl.querySelectorAll("span[data-lang]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.lang === currentLang);
+      });
+
+      gameListEl.innerHTML = GAMES.map((game, i) => {
+        const num = String(i + 1).padStart(2, "0");
+        return `
+          <a class="game-card" href="${game.href}">
+            <div class="game-info">
+              <span class="game-index">${num}</span>
+              <span class="game-title">${game.title[currentLang]}</span>
+            </div>
+            <span class="game-arrow" aria-hidden="true">→</span>
+          </a>
+        `;
+      }).join("");
+    }
+
+    langToggleEl.addEventListener("click", () => {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      localStorage.setItem("gpg_lang", currentLang);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
