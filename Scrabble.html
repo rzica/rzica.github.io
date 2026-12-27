@@ -103,10 +103,45 @@
     }
 
     .board-cell.drag-over {
-      outline: 2px solid #fde047;
+      outline: 2.5px solid #fde047;
       outline-offset: -2px;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.75), inset 0 0 10px rgba(253, 224, 71, 0.28);
+      transform: scale(1.08);
+      z-index: 12;
+    }
+
+    .board-cell.drag-swap-over {
+      outline: 2.5px solid #38bdf8;
+      outline-offset: -2px;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
       transform: scale(1.06);
-      z-index: 10;
+      z-index: 12;
+    }
+
+    .board-cell.drag-invalid-over {
+      outline: 2px solid #fb7185;
+      outline-offset: -2px;
+      z-index: 11;
+    }
+
+    .tile-drop-preview {
+      position: absolute;
+      inset: 1px;
+      border-radius: 4px;
+      background: rgba(254, 243, 199, 0.65);
+      border: 1.5px dashed #fde047;
+      color: #1e1b4b;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      animation: previewPulse 0.7s ease-in-out infinite alternate;
+    }
+
+    @keyframes previewPulse {
+      from { opacity: 0.55; transform: scale(0.94); }
+      to { opacity: 0.92; transform: scale(1.0); }
     }
 
     .cell-normal { background: #2b214f; color: rgba(255, 255, 255, 0.22); }
@@ -130,10 +165,47 @@
       position: relative;
       box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8), 0 2px 0 #b45309, 0 3px 6px rgba(0, 0, 0, 0.4);
       user-select: none;
+      -webkit-user-select: none;
       cursor: grab;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      touch-action: none;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, opacity 0.12s ease;
     }
     .tile:active { cursor: grabbing; }
+    .tile.locked { touch-action: auto; }
+    .tile.dragging-origin {
+      opacity: 0 !important;
+      transform: scale(0.85);
+      pointer-events: none;
+    }
+    .tile.drag-displaced {
+      transform: translate(5px, -5px) scale(0.88) rotate(5deg);
+      opacity: 0.78;
+    }
+
+    /* Floating Drag Ghost */
+    .drag-ghost-tile {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      border-radius: 7px;
+      background: linear-gradient(145deg, #fef9c3 0%, #fde047 55%, #f59e0b 100%);
+      color: #1e1b4b;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55), 0 0 0 2.5px #ffffff, 0 0 18px rgba(253, 224, 71, 0.7);
+      transform: translate(-50%, -50%) scale(1.12);
+      will-change: left, top;
+      user-select: none;
+    }
+    .drag-ghost-tile.is-tentative {
+      background: linear-gradient(145deg, #e0f2fe 0%, #7dd3fc 55%, #0284c7 100%);
+      color: #0c4a6e;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55), 0 0 0 2.5px #bae6fd, 0 0 18px rgba(56, 189, 248, 0.8);
+    }
+    .drag-ghost-tile .tile-letter { font-size: 22px; line-height: 1; }
+    .drag-ghost-tile .tile-pts { position: absolute; bottom: 2px; right: 4px; font-size: 10px; font-weight: 800; opacity: 0.85; }
     .tile.locked {
       cursor: default;
       background: linear-gradient(145deg, #fef9c3 0%, #fcd34d 60%, #d97706 100%);
@@ -165,7 +237,16 @@
     }
     .tile-blank-mark { color: #7c3aed; }
 
-    /* Rack Tile Sizing */
+    /* Rack Tile Sizing & Smooth Reorder Shifting */
+    #playerRack {
+      touch-action: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    #playerRack.rack-drag-active {
+      border-color: rgba(253, 224, 71, 0.65);
+      background: rgba(253, 224, 71, 0.08);
+      box-shadow: inset 0 0 16px rgba(253, 224, 71, 0.16);
+    }
     .rack-slot {
       width: 44px;
       height: 44px;
@@ -176,6 +257,14 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      position: relative;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+      will-change: transform;
+    }
+    .rack-slot.drag-gap-slot {
+      border: 2px dashed #fde047;
+      background: rgba(253, 224, 71, 0.16);
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.35);
     }
     .rack-slot .tile-letter { font-size: 20px; }
     .rack-slot .tile-pts { font-size: 9px; bottom: 2px; right: 4px; }
@@ -557,6 +646,10 @@
               <button onclick="copyInviteLink()" class="px-2 py-1 rounded-lg bg-purple-600/40 hover:bg-purple-600/60 border border-purple-400/40 text-[11px] font-bold text-purple-100" title="Click to copy invite link">
                 🔑 <span id="hudRoomCode" class="font-mono text-amber-300">------</span>
               </button>
+              <span id="hudConnPill" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 border border-white/10 text-[10px] font-semibold text-emerald-200" title="Connection Status">
+                <span id="hudConnDot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
+                <span id="hudConnText" class="hidden sm:inline">Connected</span>
+              </span>
               <span class="px-2 py-1 rounded-lg bg-white/10 text-[11px] font-bold text-amber-200" title="Tiles remaining in bag">
                 🎒 <span id="bagCountText">100</span>
               </span>
@@ -653,8 +746,7 @@
             </div>
 
             <!-- Letter Rack -->
-            <div id="playerRack" class="flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-black/40 border border-white/10 min-h-[54px]"
-              ondragover="event.preventDefault()" ondrop="handleDropOnRack(event)">
+            <div id="playerRack" class="flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl bg-black/40 border border-white/10 min-h-[54px]">
             </div>
 
             <!-- Action Buttons -->
@@ -924,11 +1016,24 @@
     let myAvatar = localStorage.getItem('scrabble_avatar') || AVATARS[0];
 
     let mqttClient = null;
+    let activeBrokerUrl = null;
     let isHost = false;
     let isLocalMode = false;
+    let intentionalLeave = false;
     let roomCode = null;
     let roomPassword = '';
     let roomState = null;
+
+    // Connection Resilience (Prevent Host/Guest disconnect on tab switch or standby)
+    let hostHeartbeatInterval = null;
+    let reconnectFallbackTimer = null;
+    let guestJoinRetryTimer = null;
+    let isRecoveringConnection = false;
+    let wakeLockSentinel = null;
+
+    // Unified Pointer Drag-and-Drop State
+    let dragState = null;
+    let dragAutoScrollRaf = null;
 
     let cswDict = new Set(FALLBACK_WORDS);
     let cswLoaded = false;
@@ -1117,13 +1222,21 @@
     }
 
     function setConnectionStatus(status, text) {
+      const dotCls = status === 'online'
+        ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+        : status === 'connecting'
+          ? 'bg-amber-400 animate-pulse'
+          : 'bg-rose-400';
+
       const dot = document.getElementById('connDot');
       const lbl = document.getElementById('connText');
-      dot.className = 'w-2.5 h-2.5 rounded-full ' + (
-        status === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' :
-        status === 'connecting' ? 'bg-amber-400 animate-pulse' : 'bg-slate-400'
-      );
-      lbl.textContent = text;
+      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full ' + dotCls;
+      if (lbl) lbl.textContent = text;
+
+      const hudDot = document.getElementById('hudConnDot');
+      const hudLbl = document.getElementById('hudConnText');
+      if (hudDot) hudDot.className = 'w-2 h-2 rounded-full ' + dotCls;
+      if (hudLbl) hudLbl.textContent = text;
     }
 
     function getInviteUrl() {
@@ -1376,14 +1489,178 @@
       };
     }
 
+    function enableClientAutoReconnect(client) {
+      if (!client || !client.options) return;
+      client.options.reconnectPeriod = 2000;
+      client.options.keepalive = 25;
+      client.options.resubscribe = true;
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && document.visibilityState === 'visible' && roomCode && !isLocalMode) {
+          if (wakeLockSentinel) return;
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+          });
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      try {
+        if (wakeLockSentinel) {
+          wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (e) {
+        wakeLockSentinel = null;
+      }
+    }
+
+    function startHostHeartbeat() {
+      stopHostHeartbeat();
+      if (!isHost || isLocalMode) return;
+      hostHeartbeatInterval = setInterval(() => {
+        if (!isHost || isLocalMode || !roomCode || !roomState || intentionalLeave) return;
+        if (mqttClient && mqttClient.connected) {
+          try {
+            mqttClient.publish(topicFor(roomCode, 'hb'), JSON.stringify({ ts: Date.now() }), { qos: 0, retain: false });
+          } catch (e) {}
+        } else if (document.visibilityState === 'visible') {
+          recoverConnectionIfNeeded();
+        }
+      }, 20000);
+    }
+
+    function stopHostHeartbeat() {
+      if (hostHeartbeatInterval) {
+        clearInterval(hostHeartbeatInterval);
+        hostHeartbeatInterval = null;
+      }
+      if (reconnectFallbackTimer) {
+        clearTimeout(reconnectFallbackTimer);
+        reconnectFallbackTimer = null;
+      }
+    }
+
+    function stopGuestJoinRetry() {
+      if (guestJoinRetryTimer) {
+        clearInterval(guestJoinRetryTimer);
+        guestJoinRetryTimer = null;
+      }
+    }
+
+    async function rebuildConnectionFresh() {
+      if (isRecoveringConnection || intentionalLeave || isLocalMode || !roomCode) return;
+      isRecoveringConnection = true;
+      setConnectionStatus('connecting', 'Reconnecting...');
+
+      try {
+        if (mqttClient) {
+          try { mqttClient.removeAllListeners(); mqttClient.end(true); } catch (e) {}
+          mqttClient = null;
+        }
+
+        let conn = null;
+        if (activeBrokerUrl) {
+          try {
+            conn = await connectToBroker(activeBrokerUrl, 5000);
+          } catch (e) {
+            conn = null;
+          }
+        }
+        if (!conn && isHost) {
+          conn = await connectBrokerForHost(5000);
+        }
+
+        if (conn && !intentionalLeave && roomCode) {
+          mqttClient = conn.client;
+          activeBrokerUrl = conn.url;
+          enableClientAutoReconnect(mqttClient);
+          if (isHost) {
+            setupHostMqttListeners();
+            publishRoomState();
+          } else {
+            setupGuestMqttListeners();
+          }
+          setConnectionStatus('online', 'Connected');
+        }
+      } catch (e) {
+        if (!intentionalLeave && roomCode) {
+          setConnectionStatus('connecting', 'Reconnecting...');
+        }
+      } finally {
+        isRecoveringConnection = false;
+      }
+    }
+
+    function recoverConnectionIfNeeded() {
+      if (intentionalLeave || isLocalMode || !roomCode) return;
+      requestWakeLock();
+
+      if (mqttClient && mqttClient.connected) {
+        setConnectionStatus('online', 'Connected');
+        if (isHost && roomState) {
+          try {
+            mqttClient.subscribe(topicFor(roomCode, 'ping'), { qos: 1 });
+            mqttClient.subscribe(topicFor(roomCode, 'action'), { qos: 1 });
+            mqttClient.publish(topicFor(roomCode, 'state'), JSON.stringify(roomState), { qos: 1, retain: true });
+          } catch (e) {}
+        } else if (!isHost) {
+          try {
+            mqttClient.subscribe(topicFor(roomCode, 'state'), { qos: 1 });
+            mqttClient.subscribe(topicFor(roomCode, `private/${myId}`), { qos: 1 });
+          } catch (e) {}
+        }
+        return;
+      }
+
+      // Socket dropped while tab/app was backgrounded or device was on standby
+      setConnectionStatus('connecting', 'Reconnecting...');
+      if (mqttClient) {
+        enableClientAutoReconnect(mqttClient);
+        try { mqttClient.reconnect(); } catch (e) {}
+      }
+
+      if (reconnectFallbackTimer) clearTimeout(reconnectFallbackTimer);
+      reconnectFallbackTimer = setTimeout(() => {
+        reconnectFallbackTimer = null;
+        if (!intentionalLeave && !isLocalMode && roomCode && (!mqttClient || !mqttClient.connected)) {
+          rebuildConnectionFresh();
+        }
+      }, 3200);
+    }
+
+    function initConnectionLifecycleHandlers() {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          recoverConnectionIfNeeded();
+        }
+      });
+      window.addEventListener('focus', () => recoverConnectionIfNeeded());
+      window.addEventListener('pageshow', () => recoverConnectionIfNeeded());
+      window.addEventListener('online', () => {
+        if (!isLocalMode && roomCode) {
+          showToast('Network restored — syncing room...', 'info');
+          recoverConnectionIfNeeded();
+        }
+      });
+    }
+
     function enterLobbyAsHost(localOnly) {
+      intentionalLeave = false;
       isHost = true;
       isLocalMode = localOnly;
       roomCode = String(Math.floor(100000 + Math.random() * 900000));
       roomState = buildInitialRoomState(roomCode, roomPassword);
 
       if (!localOnly && mqttClient) {
+        enableClientAutoReconnect(mqttClient);
         setupHostMqttListeners();
+        startHostHeartbeat();
+        requestWakeLock();
       }
       publishRoomState();
 
@@ -1402,6 +1679,7 @@
       localStorage.setItem('scrabble_nick', myNickname);
       roomPassword = '';
       mqttClient = null;
+      activeBrokerUrl = null;
       enterLobbyAsHost(true);
       showToast('Offline Solo Lobby ready! Click Start Scrabble Game to play.', 'success');
     }
@@ -1426,6 +1704,7 @@
       try {
         const res = await connectBrokerForHost(4500);
         mqttClient = res.client;
+        activeBrokerUrl = res.url;
         btn.disabled = false;
         btn.textContent = '🚀 Create Online Room';
         enterLobbyAsHost(false);
@@ -1436,14 +1715,36 @@
         setConnectionStatus('online', 'Ready');
         // Automatic fallback to Local Solo so user is NEVER stuck
         mqttClient = null;
+        activeBrokerUrl = null;
         enterLobbyAsHost(true);
         showToast('Online servers unreachable — opened in Offline Solo Mode!', 'warn');
       }
     }
 
     function setupHostMqttListeners() {
-      mqttClient.subscribe(topicFor(roomCode, 'ping'));
-      mqttClient.subscribe(topicFor(roomCode, 'action'));
+      if (!mqttClient) return;
+      const subscribeHostTopics = () => {
+        if (!mqttClient || !roomCode) return;
+        mqttClient.subscribe(topicFor(roomCode, 'ping'), { qos: 1 });
+        mqttClient.subscribe(topicFor(roomCode, 'action'), { qos: 1 });
+      };
+
+      subscribeHostTopics();
+
+      mqttClient.on('connect', () => {
+        if (intentionalLeave || !isHost || !roomCode) return;
+        if (reconnectFallbackTimer) {
+          clearTimeout(reconnectFallbackTimer);
+          reconnectFallbackTimer = null;
+        }
+        setConnectionStatus('online', 'Connected');
+        subscribeHostTopics();
+        if (roomState) {
+          try {
+            mqttClient.publish(topicFor(roomCode, 'state'), JSON.stringify(roomState), { qos: 1, retain: true });
+          } catch (e) {}
+        }
+      });
 
       mqttClient.on('message', (topic, payload) => {
         try {
@@ -1461,8 +1762,16 @@
         } catch (e) {}
       });
 
+      mqttClient.on('reconnect', () => {
+        if (!isLocalMode && !intentionalLeave) setConnectionStatus('connecting', 'Reconnecting...');
+      });
+
+      mqttClient.on('offline', () => {
+        if (!isLocalMode && !intentionalLeave) setConnectionStatus('connecting', 'Reconnecting...');
+      });
+
       mqttClient.on('close', () => {
-        if (!isLocalMode) setConnectionStatus('offline', 'Disconnected');
+        if (!isLocalMode && !intentionalLeave) setConnectionStatus('connecting', 'Reconnecting...');
       });
     }
 
@@ -1471,7 +1780,7 @@
       syncLocalUIWithState();
       if (!isLocalMode && mqttClient && isHost && roomState) {
         try {
-          mqttClient.publish(topicFor(roomCode, 'state'), JSON.stringify(roomState), { retain: true });
+          mqttClient.publish(topicFor(roomCode, 'state'), JSON.stringify(roomState), { qos: 1, retain: true });
         } catch (e) {}
       }
     }
@@ -1514,20 +1823,46 @@
         return;
       }
 
+      intentionalLeave = false;
       mqttClient = found.client;
+      activeBrokerUrl = found.broker;
+      enableClientAutoReconnect(mqttClient);
       isLocalMode = false;
       isHost = false;
       roomCode = code;
       roomPassword = pwd;
 
       setupGuestMqttListeners();
-      mqttClient.publish(topicFor(roomCode, 'action'), JSON.stringify({
-        type: 'join',
-        senderId: myId,
-        name: myNickname,
-        avatar: myAvatar,
-        password: pwd
-      }));
+      requestWakeLock();
+
+      const sendJoinPacket = () => {
+        if (!mqttClient || !roomCode || intentionalLeave) return;
+        try {
+          mqttClient.publish(topicFor(roomCode, 'action'), JSON.stringify({
+            type: 'join',
+            senderId: myId,
+            name: myNickname,
+            avatar: myAvatar,
+            password: pwd
+          }), { qos: 1 });
+        } catch (e) {}
+      };
+
+      sendJoinPacket();
+      stopGuestJoinRetry();
+      let joinAttempts = 0;
+      guestJoinRetryTimer = setInterval(() => {
+        joinAttempts++;
+        if (intentionalLeave || !roomCode || (roomState && roomState.players.some(p => p.id === myId))) {
+          stopGuestJoinRetry();
+          return;
+        }
+        if (joinAttempts >= 6) {
+          stopGuestJoinRetry();
+          return;
+        }
+        sendJoinPacket();
+      }, 2500);
 
       setConnectionStatus('online', 'Connected');
     }
@@ -1542,28 +1877,59 @@
         }
         const client = conn.client;
         const pongTopic = topicFor(code, `pong/${myId}`);
+        const stateTopic = topicFor(code, 'state');
+        let resolved = false;
+
         const timer = setTimeout(() => {
+          if (resolved) return;
           try { client.end(true); } catch (e) {}
           reject(new Error('No pong'));
         }, 5500);
 
-        client.subscribe(pongTopic, () => {
+        client.subscribe([pongTopic, stateTopic], () => {
           client.publish(topicFor(code, 'ping'), JSON.stringify({ senderId: myId }));
         });
 
         client.on('message', (topic, payload) => {
-          if (topic === pongTopic) {
-            clearTimeout(timer);
-            client.unsubscribe(pongTopic);
-            resolve({ client, broker, info: JSON.parse(payload.toString()) });
-          }
+          if (resolved) return;
+          try {
+            const parsed = JSON.parse(payload.toString());
+            if (topic === pongTopic) {
+              resolved = true;
+              clearTimeout(timer);
+              client.unsubscribe([pongTopic, stateTopic]);
+              resolve({ client, broker, info: parsed });
+            } else if (topic === stateTopic && parsed && parsed.roomCode === code) {
+              // Allow finding room via retained state even if Host briefly switched apps to share the link
+              resolved = true;
+              clearTimeout(timer);
+              client.unsubscribe([pongTopic, stateTopic]);
+              resolve({ client, broker, info: { roomCode: code, hasPassword: !!parsed.password, playerCount: (parsed.players || []).length, phase: parsed.phase } });
+            }
+          } catch (e) {}
         });
       });
     }
 
     function setupGuestMqttListeners() {
-      mqttClient.subscribe(topicFor(roomCode, 'state'));
-      mqttClient.subscribe(topicFor(roomCode, `private/${myId}`));
+      if (!mqttClient) return;
+      const subscribeGuestTopics = () => {
+        if (!mqttClient || !roomCode) return;
+        mqttClient.subscribe(topicFor(roomCode, 'state'), { qos: 1 });
+        mqttClient.subscribe(topicFor(roomCode, `private/${myId}`), { qos: 1 });
+      };
+
+      subscribeGuestTopics();
+
+      mqttClient.on('connect', () => {
+        if (intentionalLeave || isHost || !roomCode) return;
+        if (reconnectFallbackTimer) {
+          clearTimeout(reconnectFallbackTimer);
+          reconnectFallbackTimer = null;
+        }
+        setConnectionStatus('online', 'Connected');
+        subscribeGuestTopics();
+      });
 
       mqttClient.on('message', (topic, payload) => {
         try {
@@ -1580,6 +1946,7 @@
             roomState = sanitizeRoomState(data);
             if (!roomState.players.some(p => p.id === myId)) return;
 
+            stopGuestJoinRetry();
             document.getElementById('headerRoomBadge').classList.remove('hidden');
             document.getElementById('headerRoomBadge').classList.add('flex');
             document.getElementById('headerRoomCode').textContent = roomCode;
@@ -1589,8 +1956,16 @@
         } catch (e) {}
       });
 
+      mqttClient.on('reconnect', () => {
+        if (!intentionalLeave) setConnectionStatus('connecting', 'Reconnecting...');
+      });
+
+      mqttClient.on('offline', () => {
+        if (!intentionalLeave) setConnectionStatus('connecting', 'Reconnecting...');
+      });
+
       mqttClient.on('close', () => {
-        setConnectionStatus('offline', 'Disconnected');
+        if (!intentionalLeave) setConnectionStatus('connecting', 'Reconnecting...');
       });
     }
 
@@ -1599,7 +1974,7 @@
       if (isHost) {
         handleHostAction(actionObj);
       } else if (mqttClient) {
-        mqttClient.publish(topicFor(roomCode, 'action'), JSON.stringify(actionObj));
+        mqttClient.publish(topicFor(roomCode, 'action'), JSON.stringify(actionObj), { qos: 1 });
       }
     }
 
@@ -1613,11 +1988,17 @@
     }
 
     function leaveRoomNow() {
+      intentionalLeave = true;
+      cancelActiveDrag();
       stopHostTimerLoop();
+      stopHostHeartbeat();
+      stopGuestJoinRetry();
+      releaseWakeLock();
       if (mqttClient) {
         try { mqttClient.end(true); } catch (e) {}
         mqttClient = null;
       }
+      activeBrokerUrl = null;
       isHost = false;
       isLocalMode = false;
       roomCode = null;
@@ -2496,6 +2877,8 @@
           const cell = document.createElement('div');
           const bonus = bonusMap[r][c];
           cell.className = `board-cell ${bonus ? 'cell-' + bonus : 'cell-normal'}`;
+          cell.dataset.r = r;
+          cell.dataset.c = c;
 
           const lockedTile = roomState.board[r][c];
           const tentTile = tentativePlacements.find(p => p.r === r && p.c === c);
@@ -2504,26 +2887,20 @@
             cell.appendChild(createTileElement(lockedTile, true, false, lastPlayedSet.has(`${r},${c}`)));
           } else if (tentTile) {
             const tEl = createTileElement(tentTile, false, true, false);
-            tEl.draggable = true;
-            tEl.ondragstart = (e) => {
-              e.dataTransfer.setData('text/plain', JSON.stringify({ source: 'board', r, c, tileId: tentTile.tileId }));
-            };
-            tEl.onclick = (e) => {
-              e.stopPropagation();
-              tentativePlacements = tentativePlacements.filter(p => !(p.r === r && p.c === c));
-              playSfx('place');
-              renderGame();
-            };
+            tEl.dataset.tileId = tentTile.tileId;
+            tEl.addEventListener('pointerdown', (e) => {
+              startTilePointerInteraction(e, {
+                source: 'board',
+                r,
+                c,
+                tileId: tentTile.tileId,
+                tile: tentTile,
+                originEl: tEl
+              });
+            });
             cell.appendChild(tEl);
           } else {
             cell.textContent = bonus === 'STAR' ? '★' : bonus;
-            cell.ondragover = (e) => { e.preventDefault(); cell.classList.add('drag-over'); };
-            cell.ondragleave = () => cell.classList.remove('drag-over');
-            cell.ondrop = (e) => {
-              e.preventDefault();
-              cell.classList.remove('drag-over');
-              handleDropOnBoard(e, r, c);
-            };
             cell.onclick = () => handleCellClick(r, c);
           }
 
@@ -2554,29 +2931,436 @@
       me.rack.forEach((tile, index) => {
         const slot = document.createElement('div');
         slot.className = 'rack-slot';
-        slot.ondragover = (e) => e.preventDefault();
-        slot.ondrop = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          handleDropOnRackSlot(e, index);
-        };
+        slot.dataset.rackIndex = index;
+        slot.dataset.tileId = tile.id;
 
         if (!placedIds.has(tile.id)) {
           const tEl = createTileElement(tile, false, false, false);
           if (selectedRackTileId === tile.id) tEl.classList.add('selected-tile');
-          tEl.draggable = true;
-          tEl.ondragstart = (e) => {
-            selectedRackTileId = null;
-            e.dataTransfer.setData('text/plain', JSON.stringify({ source: 'rack', tileId: tile.id, index }));
-          };
-          tEl.onclick = () => {
-            selectedRackTileId = (selectedRackTileId === tile.id) ? null : tile.id;
-            renderRack();
-          };
+          tEl.addEventListener('pointerdown', (e) => {
+            startTilePointerInteraction(e, {
+              source: 'rack',
+              rackIndex: index,
+              tileId: tile.id,
+              tile,
+              originEl: tEl
+            });
+          });
           slot.appendChild(tEl);
         }
         rackEl.appendChild(slot);
       });
+    }
+
+    /* -------------------------------------------------------------------------
+       UNIFIED POINTER DRAG-AND-DROP ENGINE (Mouse + Touch + Live Rack Shifting)
+       ------------------------------------------------------------------------- */
+    function startTilePointerInteraction(e, info) {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (dragState) cancelActiveDrag();
+
+      // Prevent native text selection / browser ghost drag
+      e.preventDefault();
+
+      const me = getMyPlayer();
+      const rackIdx = info.source === 'rack'
+        ? info.rackIndex
+        : (me ? me.rack.findIndex(t => t.id === info.tileId) : -1);
+
+      dragState = {
+        ...info,
+        rackIdx,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
+        startX: e.clientX,
+        startY: e.clientY,
+        currX: e.clientX,
+        currY: e.clientY,
+        dragging: false,
+        ghostEl: null,
+        hoverBoardCell: null,
+        hoverRackIdx: null,
+        slotStep: 50,
+        slotCenters: []
+      };
+
+      window.addEventListener('pointermove', onTilePointerMove, { passive: false });
+      window.addEventListener('pointerup', onTilePointerUp);
+      window.addEventListener('pointercancel', onTilePointerCancel);
+      window.addEventListener('blur', onTilePointerCancel);
+    }
+
+    function beginActiveDrag() {
+      if (!dragState || dragState.dragging) return;
+      dragState.dragging = true;
+      selectedRackTileId = null;
+
+      // Hide origin tile cleanly
+      if (dragState.originEl) {
+        dragState.originEl.classList.add('dragging-origin');
+      }
+
+      // Measure rack slot centers & spacing BEFORE applying any transforms
+      const rackEl = document.getElementById('playerRack');
+      const slots = rackEl ? Array.from(rackEl.querySelectorAll('.rack-slot')) : [];
+      dragState.slotCenters = slots.map(s => {
+        const rect = s.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      });
+      if (slots.length >= 2) {
+        const r0 = slots[0].getBoundingClientRect();
+        const r1 = slots[1].getBoundingClientRect();
+        dragState.slotStep = Math.max(36, Math.round(r1.left - r0.left));
+      } else if (slots.length === 1) {
+        dragState.slotStep = Math.round(slots[0].getBoundingClientRect().width + 6);
+      }
+
+      // Create crisp floating ghost tile
+      const ghost = document.createElement('div');
+      const sizePx = Math.max(44, Math.min(54, fitCellSize + 10));
+      ghost.className = `drag-ghost-tile ${dragState.source === 'board' ? 'is-tentative' : ''}`;
+      ghost.style.width = `${sizePx}px`;
+      ghost.style.height = `${sizePx}px`;
+      const displayChar = dragState.tile.isBlank ? (dragState.tile.assignedLetter || '?') : dragState.tile.letter;
+      ghost.innerHTML = `
+        <span class="tile-letter ${dragState.tile.isBlank ? 'tile-blank-mark' : ''}">${displayChar}</span>
+        <span class="tile-pts">${dragState.tile.points}</span>
+      `;
+      document.body.appendChild(ghost);
+      dragState.ghostEl = ghost;
+
+      updateDragGhostAndTargets();
+      startDragAutoScrollLoop();
+    }
+
+    function getDragHitPoint() {
+      if (!dragState) return { x: 0, y: 0 };
+      // On touchscreens, offset the ghost slightly upward so the user's finger never hides the target square
+      const touchOffsetY = dragState.pointerType === 'touch' ? -34 : 0;
+      return {
+        x: dragState.currX,
+        y: dragState.currY + touchOffsetY
+      };
+    }
+
+    function onTilePointerMove(e) {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      dragState.currX = e.clientX;
+      dragState.currY = e.clientY;
+
+      if (!dragState.dragging) {
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (Math.hypot(dx, dy) < 6) return;
+        beginActiveDrag();
+      }
+
+      e.preventDefault();
+      updateDragGhostAndTargets();
+    }
+
+    function clearBoardHoverVisuals() {
+      const boardEl = document.getElementById('scrabbleBoard');
+      if (!boardEl) return;
+      boardEl.querySelectorAll('.drag-over, .drag-swap-over, .drag-invalid-over').forEach(el => {
+        el.classList.remove('drag-over', 'drag-swap-over', 'drag-invalid-over');
+      });
+      boardEl.querySelectorAll('.tile-drop-preview').forEach(el => el.remove());
+      boardEl.querySelectorAll('.tile.drag-displaced').forEach(el => el.classList.remove('drag-displaced'));
+    }
+
+    function resetRackShiftVisuals() {
+      const rackEl = document.getElementById('playerRack');
+      if (!rackEl) return;
+      rackEl.classList.remove('rack-drag-active');
+      rackEl.querySelectorAll('.rack-slot').forEach(slot => {
+        slot.style.transform = '';
+        slot.classList.remove('drag-gap-slot');
+      });
+    }
+
+    function applyRackShiftVisuals(hoverIdx) {
+      const rackEl = document.getElementById('playerRack');
+      if (!rackEl || !dragState) return;
+      rackEl.classList.add('rack-drag-active');
+
+      const slots = Array.from(rackEl.querySelectorAll('.rack-slot'));
+      const fromIdx = dragState.rackIdx;
+      const step = dragState.slotStep;
+
+      if (fromIdx < 0 || fromIdx >= slots.length) {
+        slots.forEach(s => { s.style.transform = ''; s.classList.remove('drag-gap-slot'); });
+        return;
+      }
+
+      slots.forEach((slot, i) => {
+        if (i === fromIdx) {
+          // Glide the source empty slot into the exact target gap
+          const shift = (hoverIdx - fromIdx) * step;
+          slot.style.transform = `translateX(${shift}px)`;
+          slot.classList.add('drag-gap-slot');
+        } else if (hoverIdx > fromIdx && i > fromIdx && i <= hoverIdx) {
+          slot.style.transform = `translateX(${-step}px)`;
+          slot.classList.remove('drag-gap-slot');
+        } else if (hoverIdx < fromIdx && i >= hoverIdx && i < fromIdx) {
+          slot.style.transform = `translateX(${step}px)`;
+          slot.classList.remove('drag-gap-slot');
+        } else {
+          slot.style.transform = '';
+          slot.classList.remove('drag-gap-slot');
+        }
+      });
+    }
+
+    function findBoardCellAtPoint(hitX, hitY) {
+      const boardEl = document.getElementById('scrabbleBoard');
+      if (!boardEl || !roomState) return null;
+      const rect = boardEl.getBoundingClientRect();
+      // Generous 10px margin around board edges
+      if (hitX < rect.left - 10 || hitX > rect.right + 10 || hitY < rect.top - 10 || hitY > rect.bottom + 10) {
+        return null;
+      }
+
+      // First try direct DOM element hit-test
+      const els = document.elementsFromPoint(hitX, hitY);
+      for (const el of els) {
+        const cell = el.closest && el.closest('.board-cell');
+        if (cell && cell.dataset.r !== undefined) {
+          return {
+            r: parseInt(cell.dataset.r, 10),
+            c: parseInt(cell.dataset.c, 10),
+            el: cell
+          };
+        }
+      }
+
+      // Fallback: snap mathematically even if pointer is on a 2px grid gap
+      const size = roomState.settings.boardSize;
+      const pad = 5;
+      const innerW = Math.max(1, rect.width - pad * 2);
+      const innerH = Math.max(1, rect.height - pad * 2);
+      const c = Math.max(0, Math.min(size - 1, Math.floor(((hitX - rect.left - pad) / innerW) * size)));
+      const r = Math.max(0, Math.min(size - 1, Math.floor(((hitY - rect.top - pad) / innerH) * size)));
+      const cellEl = boardEl.querySelector(`.board-cell[data-r="${r}"][data-c="${c}"]`);
+      return cellEl ? { r, c, el: cellEl } : null;
+    }
+
+    function updateDragGhostAndTargets() {
+      if (!dragState || !dragState.ghostEl) return;
+      const hit = getDragHitPoint();
+      dragState.ghostEl.style.left = `${hit.x}px`;
+      dragState.ghostEl.style.top = `${hit.y}px`;
+
+      // 1. Check if hovering over Rack (with generous vertical zone for easy reordering & recalling)
+      const rackEl = document.getElementById('playerRack');
+      const rackRect = rackEl ? rackEl.getBoundingClientRect() : null;
+      const overRack = rackRect &&
+        hit.x >= rackRect.left - 24 && hit.x <= rackRect.right + 24 &&
+        hit.y >= rackRect.top - 22 && hit.y <= rackRect.bottom + 26;
+
+      if (overRack && dragState.slotCenters.length > 0) {
+        clearBoardHoverVisuals();
+        dragState.hoverBoardCell = null;
+
+        // Find nearest rack slot index based on horizontal center
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        dragState.slotCenters.forEach((cx, idx) => {
+          const d = Math.abs(hit.x - cx);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = idx;
+          }
+        });
+
+        if (dragState.hoverRackIdx !== bestIdx) {
+          dragState.hoverRackIdx = bestIdx;
+          applyRackShiftVisuals(bestIdx);
+        }
+        return;
+      }
+
+      // Not over rack: smoothly restore rack tiles
+      if (dragState.hoverRackIdx !== null) {
+        dragState.hoverRackIdx = null;
+        resetRackShiftVisuals();
+      } else {
+        resetRackShiftVisuals();
+      }
+
+      // 2. Check if hovering over Board
+      const target = findBoardCellAtPoint(hit.x, hit.y);
+      const prev = dragState.hoverBoardCell;
+      if (prev && target && prev.r === target.r && prev.c === target.c) {
+        return; // Same cell — avoid unnecessary DOM churn
+      }
+
+      clearBoardHoverVisuals();
+      dragState.hoverBoardCell = target;
+
+      if (!target) return;
+
+      const { r, c, el: cellEl } = target;
+      const isLocked = !!roomState.board[r][c];
+      const existingTent = tentativePlacements.find(p => p.r === r && p.c === c);
+      const isSameOrigin = dragState.source === 'board' && dragState.r === r && dragState.c === c;
+
+      if (isLocked) {
+        cellEl.classList.add('drag-invalid-over');
+      } else if (existingTent && !isSameOrigin) {
+        // Visually displace the existing tentative tile to show it will swap/move
+        cellEl.classList.add('drag-swap-over');
+        const tileDom = cellEl.querySelector('.tile');
+        if (tileDom) tileDom.classList.add('drag-displaced');
+      } else {
+        // Empty cell (or own origin): show crisp glowing drop preview right inside the square
+        cellEl.classList.add('drag-over');
+        if (!isSameOrigin) {
+          const preview = document.createElement('div');
+          preview.className = 'tile-drop-preview';
+          const ch = dragState.tile.isBlank ? (dragState.tile.assignedLetter || '?') : dragState.tile.letter;
+          preview.innerHTML = `<span class="tile-letter">${ch}</span>`;
+          cellEl.appendChild(preview);
+        }
+      }
+    }
+
+    function startDragAutoScrollLoop() {
+      stopDragAutoScrollLoop();
+      const step = () => {
+        if (!dragState || !dragState.dragging) return;
+        const stage = document.getElementById('boardStage');
+        if (stage) {
+          const rect = stage.getBoundingClientRect();
+          const hit = getDragHitPoint();
+          const margin = 34;
+          const speed = 7;
+          if (hit.x >= rect.left && hit.x <= rect.right && hit.y >= rect.top && hit.y <= rect.bottom) {
+            if (hit.x < rect.left + margin) stage.scrollLeft -= speed;
+            else if (hit.x > rect.right - margin) stage.scrollLeft += speed;
+            if (hit.y < rect.top + margin) stage.scrollTop -= speed;
+            else if (hit.y > rect.bottom - margin) stage.scrollTop += speed;
+          }
+        }
+        dragAutoScrollRaf = requestAnimationFrame(step);
+      };
+      dragAutoScrollRaf = requestAnimationFrame(step);
+    }
+
+    function stopDragAutoScrollLoop() {
+      if (dragAutoScrollRaf) {
+        cancelAnimationFrame(dragAutoScrollRaf);
+        dragAutoScrollRaf = null;
+      }
+    }
+
+    function cleanupDragListenersAndGhost() {
+      window.removeEventListener('pointermove', onTilePointerMove);
+      window.removeEventListener('pointerup', onTilePointerUp);
+      window.removeEventListener('pointercancel', onTilePointerCancel);
+      window.removeEventListener('blur', onTilePointerCancel);
+      stopDragAutoScrollLoop();
+      clearBoardHoverVisuals();
+      resetRackShiftVisuals();
+      if (dragState?.ghostEl) dragState.ghostEl.remove();
+      if (dragState?.originEl) dragState.originEl.classList.remove('dragging-origin');
+    }
+
+    function cancelActiveDrag() {
+      if (!dragState) return;
+      cleanupDragListenersAndGhost();
+      dragState = null;
+    }
+
+    function onTilePointerCancel() {
+      cancelActiveDrag();
+    }
+
+    function onTilePointerUp(e) {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const state = dragState;
+      cleanupDragListenersAndGhost();
+      dragState = null;
+
+      // Case A: Short tap / click (did not drag)
+      if (!state.dragging) {
+        if (state.source === 'rack') {
+          selectedRackTileId = (selectedRackTileId === state.tileId) ? null : state.tileId;
+          playSfx('place');
+          renderRack();
+        } else if (state.source === 'board') {
+          tentativePlacements = tentativePlacements.filter(p => !(p.r === state.r && p.c === state.c));
+          playSfx('place');
+          renderGame();
+        }
+        return;
+      }
+
+      // Case B: Dropped over Rack (Reorder rack OR recall tentative tile into exact shifted slot)
+      if (state.hoverRackIdx !== null) {
+        const me = getMyPlayer();
+        if (state.source === 'board') {
+          tentativePlacements = tentativePlacements.filter(p => !(p.r === state.r && p.c === state.c));
+          if (me && state.rackIdx >= 0 && state.rackIdx < me.rack.length) {
+            const [moved] = me.rack.splice(state.rackIdx, 1);
+            me.rack.splice(state.hoverRackIdx, 0, moved);
+          }
+          playSfx('place');
+          renderGame();
+        } else if (state.source === 'rack' && me) {
+          if (state.rackIdx !== state.hoverRackIdx && state.rackIdx >= 0) {
+            const [moved] = me.rack.splice(state.rackIdx, 1);
+            me.rack.splice(state.hoverRackIdx, 0, moved);
+            playSfx('place');
+          }
+          renderRack();
+        }
+        return;
+      }
+
+      // Case C: Dropped over Board Cell
+      if (state.hoverBoardCell) {
+        if (!isMyTurn()) {
+          showToast('Wait for your turn to place tiles.', 'warn');
+          return;
+        }
+        const { r, c } = state.hoverBoardCell;
+        if (roomState.board[r][c]) return; // Locked cell
+
+        const existingTent = tentativePlacements.find(p => p.r === r && p.c === c);
+
+        if (state.source === 'rack') {
+          const me = getMyPlayer();
+          const tile = me?.rack.find(t => t.id === state.tileId);
+          if (!tile) return;
+          if (existingTent) {
+            // Displace existing tentative tile back to rack and place the dragged tile here
+            tentativePlacements = tentativePlacements.filter(p => !(p.r === r && p.c === c));
+          }
+          placeTileOnBoard(r, c, tile);
+        } else if (state.source === 'board') {
+          if (state.r === r && state.c === c) return;
+          const moving = tentativePlacements.find(p => p.r === state.r && p.c === state.c);
+          if (!moving) return;
+          if (existingTent) {
+            // Swap positions of the two tentative tiles smoothly!
+            existingTent.r = state.r;
+            existingTent.c = state.c;
+          }
+          moving.r = r;
+          moving.c = c;
+          playSfx('place');
+          renderGame();
+        }
+        return;
+      }
+
+      // Case D: Dragged a board tentative tile off the board -> recall back to rack
+      if (state.source === 'board') {
+        tentativePlacements = tentativePlacements.filter(p => !(p.r === state.r && p.c === state.c));
+        playSfx('place');
+        renderGame();
+      }
     }
 
     function handleCellClick(r, c) {
@@ -2586,57 +3370,6 @@
       if (!tile) return;
       placeTileOnBoard(r, c, tile);
       selectedRackTileId = null;
-    }
-
-    function handleDropOnBoard(e, r, c) {
-      if (!isMyTurn()) {
-        showToast('Wait for your turn to place tiles.', 'warn');
-        return;
-      }
-      try {
-        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (data.source === 'rack') {
-          const me = getMyPlayer();
-          const tile = me?.rack.find(t => t.id === data.tileId);
-          if (tile) placeTileOnBoard(r, c, tile);
-        } else if (data.source === 'board') {
-          const existing = tentativePlacements.find(p => p.r === data.r && p.c === data.c);
-          if (existing) {
-            existing.r = r;
-            existing.c = c;
-            playSfx('place');
-            renderGame();
-          }
-        }
-      } catch (err) {}
-    }
-
-    function handleDropOnRack(e) {
-      try {
-        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (data.source === 'board') {
-          tentativePlacements = tentativePlacements.filter(p => !(p.r === data.r && p.c === data.c));
-          playSfx('place');
-          renderGame();
-        }
-      } catch (err) {}
-    }
-
-    function handleDropOnRackSlot(e, targetIdx) {
-      try {
-        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (data.source === 'board') {
-          tentativePlacements = tentativePlacements.filter(p => !(p.r === data.r && p.c === data.c));
-          playSfx('place');
-          renderGame();
-        } else if (data.source === 'rack') {
-          const me = getMyPlayer();
-          if (!me) return;
-          const [moved] = me.rack.splice(data.index, 1);
-          me.rack.splice(targetIdx, 0, moved);
-          renderRack();
-        }
-      } catch (err) {}
     }
 
     function placeTileOnBoard(r, c, tile) {
@@ -2946,6 +3679,7 @@
        ========================================================================= */
     window.addEventListener('DOMContentLoaded', () => {
       initHomeUI();
+      initConnectionLifecycleHandlers();
       loadCSWDictionary();
 
       const params = new URLSearchParams(window.location.search);
