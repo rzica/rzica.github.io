@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>香港回合制爭霸戰 v3 - HK Strategy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at 15% 15%, #1e3a5f 0%, #111c38 45%, #090e1c 100%);
+            min-height: 100vh;
+            color: #ffffff;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        }
+        .btn-3d {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.32);
+        }
+        .btn-3d:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+        .btn-3d:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.32); }
+        .btn-3d:disabled { opacity: 0.42; cursor: not-allowed; }
+        #game-canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        body.in-game { overflow: hidden; height: 100dvh; }
+        body.in-game main { padding: 0 !important; max-width: 100% !important; height: 100dvh; }
+        .die-box {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: 900;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.35), inset 0 2px 0 rgba(255,255,255,0.4);
+        }
+        @keyframes bannerPop {
+            0% { opacity: 0; transform: translate(-50%, -14px) scale(0.92); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }
+        }
+        .turn-banner-anim { animation: bannerPop 1.35s ease forwards; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-amber-400 selection:text-slate-950">
+
+    <!-- Toast 提示 -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[80] flex flex-col items-center gap-1.5 w-[92%] max-w-md pointer-events-none"></div>
+
+    <!-- 換人／新輪次醒目提示橫幅 -->
+    <div id="turn-announce-banner" class="hidden fixed top-4 left-1/2 z-[85] px-5 py-2.5 rounded-2xl bg-slate-950/95 border-2 border-amber-400 shadow-2xl text-sm sm:text-base font-black text-white pointer-events-none flex items-center gap-2 whitespace-nowrap">
+        <span id="turn-announce-dot" class="w-3.5 h-3.5 rounded-full border border-white"></span>
+        <span id="turn-announce-text">第 1 輪 · 輪到 玩家 1</span>
+    </div>
+
+    <!-- 擲骰攻防對決視窗（2d6 vs 2d6，和局進攻方勝） -->
+    <div id="dice-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-6 max-w-md w-full text-center border-2 border-amber-400/60">
+            <h3 class="text-xl font-black text-amber-300 mb-1">⚔️ 領地爭奪戰</h3>
+            <p id="dice-subtitle" class="text-xs text-sky-200 mb-4">基礎 2d6 對決 · <strong>和局由進攻方勝出</strong> · 失敗仍可獲得範圍內無主地</p>
+
+            <div class="grid grid-cols-2 gap-3.5 mb-4">
+                <div class="p-3 rounded-2xl bg-rose-950/55 border border-rose-400/40">
+                    <div id="dice-atk-name" class="text-sm font-black text-rose-200 truncate mb-1">進攻方</div>
+                    <div id="dice-atk-info" class="text-[11px] text-amber-200 mb-2">共 2 粒骰</div>
+                    <div id="dice-atk-row" class="flex flex-wrap gap-1.5 justify-center min-h-[48px]"></div>
+                    <div id="dice-atk-sum" class="text-lg font-black text-white mt-2">-</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-950/55 border border-sky-400/40">
+                    <div id="dice-def-name" class="text-sm font-black text-sky-200 truncate mb-1">防守方</div>
+                    <div id="dice-def-info" class="text-[11px] text-cyan-200 mb-2">共 2 粒骰</div>
+                    <div id="dice-def-row" class="flex flex-wrap gap-1.5 justify-center min-h-[48px]"></div>
+                    <div id="dice-def-sum" class="text-lg font-black text-white mt-2">-</div>
+                </div>
+            </div>
+
+            <!-- 選擇要派出的具名英雄 -->
+            <div id="dice-hero-toggle-wrap" class="hidden mb-4 p-3 rounded-2xl bg-amber-500/15 border border-amber-400/50 space-y-2 text-left">
+                <label class="flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer select-none">
+                    <input type="checkbox" id="dice-use-hero" class="w-4 h-4 accent-amber-400" onchange="app.updateDicePreview()">
+                    <span id="dice-hero-label">🦸 派出英雄 (+1 粒進攻骰，用後陣亡)</span>
+                </label>
+                <div id="dice-hero-select-wrap" class="hidden flex items-center gap-2">
+                    <span class="text-[11px] text-amber-100/90 shrink-0">出戰英雄：</span>
+                    <select id="dice-hero-select" onchange="app.updateDicePreview()" class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-amber-400/50 text-xs font-bold text-amber-200 focus:outline-none"></select>
+                </div>
+            </div>
+
+            <p id="dice-result-text" class="text-sm font-black text-white min-h-[24px] mb-4 leading-relaxed"></p>
+
+            <div class="flex gap-2 justify-center">
+                <button id="btn-dice-roll" onclick="app.executeDiceRoll()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-base btn-3d">🎲 擲骰進攻！</button>
+                <button id="btn-dice-cancel" onclick="app.cancelDiceModal()" class="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm">取消</button>
+                <button id="btn-dice-close" onclick="app.closeDiceModalAfterResult()" class="hidden flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-base btn-3d">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 佔領地標獎勵選擇視窗（免費即時獲得，不消耗行動力） -->
+    <div id="landmark-reward-modal" class="hidden fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-6 max-w-md w-full text-center border-2 border-yellow-400/75">
+            <div class="text-4xl mb-2">🏆</div>
+            <h3 class="text-xl font-black text-yellow-300 mb-1">成功佔領地標！</h3>
+            <p id="lm-reward-desc" class="text-sm text-sky-100 mb-1">請選擇一項免費獎勵（不消耗行動力）：</p>
+            <p id="lm-reward-queue-hint" class="text-[11px] text-amber-300/90 mb-4"></p>
+            <div class="grid grid-cols-3 gap-2.5">
+                <button onclick="app.claimLandmarkReward('hero')" class="p-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 flex flex-col items-center gap-1 transition btn-3d">
+                    <span class="text-2xl">🦸</span>
+                    <span class="text-xs font-black text-amber-200">英雄 +1</span>
+                    <span class="text-[10px] text-amber-100/80">隨機具名入隊</span>
+                </button>
+                <button onclick="app.claimLandmarkReward('wall')" class="p-3 rounded-2xl bg-slate-500/25 hover:bg-slate-500/40 border border-slate-300/60 flex flex-col items-center gap-1 transition btn-3d">
+                    <span class="text-2xl">🧱</span>
+                    <span class="text-xs font-black text-slate-100">免費圍牆 +1</span>
+                    <span class="text-[10px] text-slate-200/80">下次 0 行動</span>
+                </button>
+                <button onclick="app.claimLandmarkReward('bridge')" class="p-3 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 flex flex-col items-center gap-1 transition btn-3d">
+                    <span class="text-2xl">🌉</span>
+                    <span class="text-xs font-black text-cyan-200">免費橋樑 +1</span>
+                    <span class="text-[10px] text-cyan-100/80">0 行動即完工</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 300 名香港英雄名冊檢視視窗 -->
+    <div id="hero-roster-modal" onclick="if(event.target===this) app.closeHeroRoster()" class="hidden fixed inset-0 z-[76] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col border border-amber-400/50">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/15">
+                <div>
+                    <h3 class="text-lg sm:text-xl font-black text-amber-300">📜 香港英雄名冊（共 300 名）</h3>
+                    <p id="roster-stats" class="text-[11px] text-sky-200 mt-0.5">-</p>
+                </div>
+                <button onclick="app.closeHeroRoster()" class="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-black text-white">關閉</button>
+            </div>
+            <div id="roster-tabs" class="flex flex-wrap gap-1.5 py-3"></div>
+            <div id="roster-grid" class="flex-1 overflow-y-auto custom-scroll grid grid-cols-2 sm:grid-cols-4 gap-2 pr-1"></div>
+        </div>
+    </div>
+
+    <main class="flex-1 w-full flex flex-col items-center justify-center p-4">
+
+        <!-- ==================== 畫面 1：開局設定 / 讀取存檔 ==================== -->
+        <section id="view-setup" class="w-full max-w-2xl">
+            <div class="glass-card rounded-3xl p-6 sm:p-8 space-y-5">
+                <div class="text-center">
+                    <div class="text-4xl mb-2">🗺️</div>
+                    <h1 class="text-2xl sm:text-3xl font-black bg-gradient-to-r from-emerald-300 via-white to-amber-300 bg-clip-text text-transparent">
+                        香港回合制爭霸戰
+                    </h1>
+                    <p class="text-xs sm:text-sm text-sky-200 mt-1">
+                        8-BIT 香港 18 區與 32 地標版圖 · 300 名香港英雄 · 2d6 攻防 · 橋頭堡跨海
+                    </p>
+                </div>
+
+                <!-- 讀取存檔區塊 -->
+                <div id="save-resume-box" class="hidden p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="text-center sm:text-left">
+                        <div class="text-sm font-black text-emerald-300">💾 偵測到本機存檔</div>
+                        <div id="save-meta-text" class="text-xs text-emerald-100/90 mt-0.5">-</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 justify-center">
+                        <button onclick="app.loadSavedGame()" class="px-5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm btn-3d">繼續遊戲</button>
+                        <button onclick="app.exportSaveJson()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sky-100 font-bold text-xs">📤 匯出</button>
+                        <button onclick="app.clearSaveData()" class="px-3 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 font-bold text-xs">刪除</button>
+                    </div>
+                </div>
+
+                <!-- 玩家設定 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-sky-200 mb-1.5">👥 總玩家人數（真人＋電腦，2–6 人）</label>
+                        <select id="sel-player-count" onchange="app.renderSetupPlayers()" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/20 text-white font-bold text-sm">
+                            <option value="2">2 人（起始據點最大：半徑 7 格）</option>
+                            <option value="3">3 人（起始據點：半徑 6 格）</option>
+                            <option value="4" selected>4 人（起始據點：半徑 5 格）</option>
+                            <option value="5">5 人（起始據點：半徑 4 格）</option>
+                            <option value="6">6 人（起始據點：半徑 4 格）</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <div class="w-full p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-[11px] text-amber-200 leading-snug">
+                            🏁 全港陸地佔有率達 <strong>70%</strong> 時觸發終局，完成該整輪確保<strong>每位玩家回合數完全相同</strong>。
+                        </div>
+                    </div>
+                </div>
+
+                <div id="setup-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+                <!-- 規則速覽 -->
+                <div class="p-3 rounded-2xl bg-white/5 border border-white/10 text-[11px] text-sky-200/95 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <div>🎲 <strong>攻防骰制</strong>：2d6 vs 2d6（和局攻方勝），失敗仍可獲範圍內無主地</div>
+                    <div>🦸 <strong>300 名香港英雄</strong>：花 1 行動隨機召喚（攻 +1 骰後陣亡）</div>
+                    <div>🌉 <strong>橋頭堡跨海</strong>：橋樑完工自動佔領對岸半徑 3 格無主陸地</div>
+                    <div>🏝️ <strong>小離島補償</strong>：細島(&lt;300格)或狹地(&lt;35%)送免費橋＋英雄</div>
+                </div>
+
+                <div class="flex flex-wrap gap-2.5">
+                    <button onclick="app.startNewGame()" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-slate-950 font-black text-base sm:text-lg btn-3d">
+                        🚀 開始新局
+                    </button>
+                    <button onclick="app.openHeroRoster()" class="px-4 py-3.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-bold text-amber-200 transition">
+                        📜 英雄庫(300)
+                    </button>
+                    <label class="px-4 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-sky-100 flex items-center cursor-pointer transition">
+                        📥 匯入存檔
+                        <input type="file" accept=".json" class="hidden" onchange="app.importSaveJson(event)">
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 畫面 2：回合制主戰場 ==================== -->
+        <section id="view-game" class="hidden relative w-full h-full overflow-hidden bg-[#0a192f]">
+            <canvas id="game-canvas"></canvas>
+
+            <!-- 左上角：目前回合狀態 & 儲存/設定 -->
+            <div class="fixed top-3 left-3 z-30 flex flex-col gap-2 max-w-[350px]">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <div id="hud-turn-badge" class="px-3 py-1.5 rounded-xl bg-slate-950/92 border border-amber-400/60 flex items-center gap-2 shadow-lg">
+                        <span id="hud-turn-dot" class="w-3 h-3 rounded-full bg-rose-500 border border-white"></span>
+                        <span id="hud-turn-text" class="text-xs sm:text-sm font-black text-white">第 1 輪 · 玩家 1</span>
+                    </div>
+                    <div id="hud-ap-badge" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-black shadow-lg">
+                        ⚡ 行動 3/3
+                    </div>
+                </div>
+
+                <div id="hud-final-round-banner" class="hidden px-3 py-1.5 rounded-xl bg-rose-600/95 border border-rose-300 text-white text-xs font-black shadow-lg">
+                    🏁 已達 70%！本輪完成後統一結算（回合數相同）
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="app.saveGame(true)" class="px-2.5 py-1.5 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/60 text-emerald-200 text-xs font-black">💾 儲存</button>
+                    <button onclick="app.openHeroRoster()" class="px-2.5 py-1.5 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-400/60 text-amber-200 text-xs font-black">📜 英雄庫</button>
+                    <button onclick="app.toggleDistricts()" id="btn-toggle-dist" class="px-2.5 py-1.5 rounded-xl bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400/60 text-cyan-200 text-xs font-black">🗺️ 18區:開</button>
+                    <button onclick="app.backToSetup()" class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-slate-200 text-xs font-bold">🏠 返回</button>
+                </div>
+            </div>
+
+            <!-- 右上角：全香港陸地佔有率 & 玩家排行 -->
+            <div class="fixed top-3 right-3 z-30 w-56 sm:w-64 p-2.5 rounded-2xl bg-slate-950/90 border border-white/15 shadow-xl">
+                <div class="flex items-center justify-between text-[11px] font-black mb-1">
+                    <span class="text-cyan-300">🇭🇰 陸地佔有率</span>
+                    <span id="hud-total-pct" class="text-amber-300 tabular-nums">0.0% / 70%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden mb-2">
+                    <div id="hud-total-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all" style="width:0%"></div>
+                </div>
+                <div id="hud-players-list" class="space-y-1 text-[11px]"></div>
+            </div>
+
+            <!-- 右下角：鏡頭縮放 -->
+            <div class="fixed bottom-28 sm:bottom-4 right-3 z-30 flex items-center gap-1 p-1 rounded-xl bg-slate-950/90 border border-white/20 shadow-lg">
+                <button onclick="app.zoomBy(0.8)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-black text-base">－</button>
+                <button onclick="app.resetCamera()" class="px-2 h-8 rounded-lg bg-cyan-500/25 text-cyan-200 font-black text-[11px]" id="hud-zoom-text">全圖</button>
+                <button onclick="app.zoomBy(1.25)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-black text-base">＋</button>
+            </div>
+
+            <!-- 底部中央：召喚英雄確認浮動列 + 四大常駐行動工具列 -->
+            <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[96vw]">
+                <!-- 選擇「召喚英雄」時顯示：現有具名英雄清單 + 確認召喚鍵 -->
+                <div id="hero-summon-bar" class="hidden px-3.5 py-2.5 rounded-2xl bg-slate-950/95 border-2 border-rose-400/70 shadow-2xl flex flex-col items-center gap-2 max-w-[92vw]">
+                    <div class="flex flex-wrap items-center justify-center gap-2.5">
+                        <span class="text-xs font-bold text-rose-100">🦸 花費 1 個行動，從 300 位香港名人隨機召喚 1 名英雄</span>
+                        <button onclick="app.confirmSummonHero()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-400 to-amber-400 text-slate-950 font-black text-xs btn-3d">✅ 確認召喚</button>
+                    </div>
+                    <div id="hero-my-chips" class="flex flex-wrap gap-1 justify-center max-h-16 overflow-y-auto custom-scroll"></div>
+                </div>
+
+                <!-- 行動說明小條 -->
+                <div id="hud-mode-hint" class="px-3 py-1 rounded-xl bg-slate-950/88 border border-white/15 text-[11px] font-bold text-amber-200 text-center max-w-[92vw]">
+                    點擊與自己領地或完工橋樑相連的陸地進行宣告
+                </div>
+
+                <div id="action-bar" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 rounded-2xl bg-slate-950/94 border border-white/20 shadow-2xl">
+                    <button id="act-claim" onclick="app.selectAction('claim')" class="px-3 py-2 rounded-xl text-xs font-black border transition flex items-center gap-1">
+                        🏴 宣告領地
+                    </button>
+                    <button id="act-hero" onclick="app.selectAction('hero')" class="px-3 py-2 rounded-xl text-xs font-black border transition flex items-center gap-1">
+                        🦸 召喚英雄 <span id="badge-hero" class="px-1.5 py-0.5 rounded-md bg-black/30 text-[10px]">現有 0</span>
+                    </button>
+                    <button id="act-wall" onclick="app.selectAction('wall')" class="px-3 py-2 rounded-xl text-xs font-black border transition flex items-center gap-1">
+                        🧱 建設圍牆 <span id="badge-free-wall" class="hidden px-1.5 py-0.5 rounded-md bg-yellow-400 text-slate-950 text-[10px] font-black">免費×1</span>
+                    </button>
+                    <button id="act-bridge" onclick="app.selectAction('bridge')" class="px-3 py-2 rounded-xl text-xs font-black border transition flex items-center gap-1">
+                        🌉 建築橋樑 <span id="badge-free-bridge" class="hidden px-1.5 py-0.5 rounded-md bg-cyan-300 text-slate-950 text-[10px] font-black">免費×1</span>
+                    </button>
+                    <button id="btn-end-turn" onclick="app.endCurrentTurn(true)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-black">
+                        ⏭️ 結束回合
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 畫面 3：結算榜 ==================== -->
+        <section id="view-result" class="hidden w-full max-w-xl">
+            <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-5">
+                <div class="text-5xl">👑</div>
+                <h2 class="text-2xl sm:text-3xl font-black text-amber-300">香港回合制爭霸戰結算</h2>
+                <p id="result-meta" class="text-xs text-sky-200"></p>
+                <div id="result-list" class="space-y-2 text-left"></div>
+                <div class="flex gap-3 justify-center pt-2">
+                    <button onclick="app.backToSetup()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-base btn-3d">🔄 開新局</button>
+                    <button onclick="app.openHeroRoster()" class="px-5 py-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-bold text-sm">📜 英雄名冊</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. 沿用既有 8-BIT 香港地圖資料 + 300 名香港歷史及各界知名英雄
+        // =========================================================================
+        const GRID_W = 200;
+        const GRID_H = 144;
+        const CELL_SIZE = 14;
+        const WORLD_W = GRID_W * CELL_SIZE;   // 2800
+        const WORLD_H = GRID_H * CELL_SIZE;   // 2016
+        const OFF_SCALE = 3;
+        const OFF_W = GRID_W * OFF_SCALE;     // 600
+        const OFF_H = GRID_H * OFF_SCALE;     // 432
+        const SAVE_KEY = "hk_turn_strategy_save_v3";
+        const BASE_ATK_DICE = 2;              // 基本進攻 2d6（和局攻方勝）
+        const BASE_DEF_DICE = 2;              // 基本防守 2d6
+        const BRIDGE_CELLS_PER_ACTION = 8;    // 每 1 行動可興建 8 格海域橋樑
+        const MAX_BRIDGE_SEA_CELLS = 42;      // 單座橋樑最長跨越 42 格海域
+        const BRIDGEHEAD_RADIUS = 3;          // 橋樑完工自動於對岸建立半徑 3 格無主陸地橋頭堡
+        const SMALL_ISLAND_THRESHOLD = 300;   // 所屬島嶼總陸地 < 300 格視為小離島
+        const NARROW_SPAWN_RATIO = 0.35;      // 起點陸地面積 < 滿圓 35% 視為狹窄堤壩地形
+
+        const HK_HERO_GROUPS = {"政治": ["砵甸乍", "戴維斯", "文咸", "寶靈", "羅便臣", "麥當奴", "堅尼地", "軒尼詩", "寶雲", "德輔", "卜力", "盧吉", "梅含理", "司徒拔", "金文泰", "貝璐", "郝德傑", "羅富國", "楊慕琦", "葛量洪", "柏立基", "戴麟趾", "麥理浩", "尤德", "衛奕信", "彭定康", "董建華", "曾蔭權", "梁振英", "林鄭月娥", "李家超", "陳方安生", "許仕仁", "唐英年", "張建宗", "陳國基", "曾俊華", "陳茂波", "鍾士元", "利銘澤", "簡悅強", "鄧蓮如", "范徐麗泰", "曾鈺成", "梁君彥", "葉劉淑儀", "田北俊", "司徒華", "李柱銘", "吳靄儀", "劉慧卿", "何俊仁", "余若薇", "梁家傑", "黃毓民", "陳偉業", "梁國雄", "孫中山", "何啟", "伍廷芳"], "樂壇": ["許冠傑", "羅文", "林子祥", "譚詠麟", "張國榮", "梅艷芳", "徐小鳳", "甄妮", "葉麗儀", "關正傑", "鄭少秋", "汪明荃", "陳百強", "葉振棠", "顧嘉煇", "黃霑", "黎小田", "鄭國江", "盧國沾", "潘偉源", "林夕", "黃偉文", "雷頌德", "伍樂城", "陳輝陽", "張學友", "劉德華", "黎明", "郭富城", "黃家駒", "黃貫中", "黃家強", "葉世榮", "黃耀明", "劉以達", "林憶蓮", "王菲", "葉蒨文", "陳慧嫻", "關淑怡", "彭羚", "鄭秀文", "楊千嬅", "容祖兒", "陳奕迅", "古巨基", "李克勤", "許志安", "蘇永康", "梁漢文", "張衛健", "鄭伊健", "陳小春", "謝霆鋒", "梁詠琪", "張敬軒", "方大同", "王菀之", "謝安琪", "藍奕邦", "側田", "衛蘭", "周柏豪", "陳柏宇", "許廷鏗", "林家謙", "姜濤", "盧瀚霆", "柳應廷", "鄧紫棋"], "影視": ["李小龍", "成龍", "洪金寶", "元彪", "周星馳", "周潤發", "梁朝偉", "梁家輝", "劉青雲", "吳鎮宇", "黃秋生", "任達華", "張家輝", "古天樂", "吳彥祖", "曾志偉", "許冠文", "許冠英", "午馬", "林正英", "吳孟達", "羅家英", "黃子華", "鄭裕玲", "趙雅芝", "鍾楚紅", "張曼玉", "關之琳", "李嘉欣", "周慧敏", "朱茵", "邱淑貞", "吳君如", "袁詠儀", "蔡少芬", "張栢芝", "宣萱", "佘詩曼", "胡杏兒", "鍾嘉欣", "楊怡", "黎姿", "鄧萃雯", "惠英紅", "葉德嫻", "鮑起靜", "羅蘭", "薛家燕", "沈殿霞", "歐陽震華", "陶大宇", "吳啟華", "羅嘉良", "溫兆倫", "黃日華", "苗僑偉", "湯鎮業", "呂良偉", "萬梓良", "黎耀祥", "郭晉安", "馬國明", "陳豪", "林峯", "黃宗澤", "吳卓羲", "許紹雄", "秦沛", "姜大衛", "狄龍", "爾冬陞", "王家衛", "杜琪峯", "徐克", "吳宇森", "許鞍華", "陳可辛", "劉偉強", "邵逸夫", "甄子丹"], "網紅": ["達哥", "大J", "笑波子", "Ming仔", "伍公子", "熊仔頭", "藍仔頭", "游學修", "許賢", "蘇致豪", "岑珈其", "程人富", "吳冰", "蔡曉童", "鄧麗英", "朱Mic", "床哥", "雞翼", "良少", "米爺", "馬田", "煮家男人", "星星師傅", "托哥", "司徒夾帶", "杜小喬", "林芊妤", "倪晨曦", "鄭中基", "杜汶澤", "陳志雲", "林海峰", "葛民輝", "森美", "小儀", "少爺占", "當奴", "阿正", "盧覓雪", "梁思浩", "查小欣", "車淑梅", "鍾培生", "林作", "伍家謙"], "各界": ["李麗珊", "張家朗", "江旻憓", "何詩蓓", "李慧詩", "黃金寶", "傅家俊", "吳安儀", "李惠堂", "胡國雄", "尹志強", "歐鎧淳", "石偉雄", "劉慕裳", "陳肇麒", "金庸", "倪匡", "亦舒", "張愛玲", "劉以鬯", "西西", "也斯", "董橋", "陶傑", "王澤", "馬榮成", "黃玉郎", "蔡瀾", "麥家碧", "靳埭強", "陳幼堅", "葉問", "黃飛鴻", "李嘉誠", "李兆基", "鄭裕彤", "郭得勝", "霍英東", "何鴻燊", "包玉剛", "利希慎", "鄧肇堅", "高錕", "袁國勇", "崔琦"]};
+        const HK_HERO_POOL = [];
+        for (const [cat, list] of Object.entries(HK_HERO_GROUPS)) {
+            for (const name of list) {
+                HK_HERO_POOL.push({ n: name, c: cat });
+            }
+        }
+        const HERO_CAT_COLORS = {
+            "政治": "bg-indigo-500/30 border-indigo-400/50 text-indigo-200",
+            "樂壇": "bg-pink-500/30 border-pink-400/50 text-pink-200",
+            "影視": "bg-amber-500/30 border-amber-400/50 text-amber-200",
+            "網紅": "bg-emerald-500/30 border-emerald-400/50 text-emerald-200",
+            "各界": "bg-cyan-500/30 border-cyan-400/50 text-cyan-200"
+        };
+
+        const HK_TERRAIN_RLE = "a11b85cbcb3cb32a14ba62b80cb4cb3cb32a15b2a43ca18b68cb8cb10cb33a3ca10b4c4ba36ca19b60cb22cb3cb30abc2ac2a10b2a2b2a39ca19b61cb10cb4c4b3cb27a7c6a11bca42c2a24b56cb2c2b2cb2cb2cb3c3bcb27a8c6a11bca2c2a40c3a22b62cb7cbc4b28a7bc8a8c3ba69b51c3b7c3b4c4bcb27a9c10a6b3a8ca63b48cb2c2b47a7c11a14c2a2ba64b23a2b21c3bc7b15cb24cba4b2c11ba4ba9bcbca64b54cb2cb14cb22cbc2ba3bc13b2cac2a11c2ba63b33a3b8cb3cb5c2b41cb6c18b3a8cba58b2a5b32a5b4cb12cb35c2b4c3b2cbc20ba9bca56b4a4b18a23b3cb3cb5c2b37c31a10c3ba54b4a3b20a24b2cbcb40cb5c6b2c19b3a9c3ba54b27a26b3c2b7cb52cb6cb4cba6b4c3a54b28a26b13cb16cb9cb5cb2c29bc2ba4c2bca6c2ba47b29a25b30c2b17cb9cb2c10bc10b2acba7c3a48b28a29b14cb5cb7c3b14c38a5bc4ba8c2a39b28a27b14cb13cbc2b3cb6cbc2bc39b2c6a10c2a39b28a26b30c3b9c25bc26ba10cba39b27a27b32c3b7c25bc25ba52b28a26b42c26ac12ac11a54b27a15ba9b37cb6c25a2bc5ba5c9ba55b26a15b5a6b37c2b6c24ba5cba8c5a58b17ab6a16b6a6b27cb18c3bc19a15c6a16b3a40b16ab5a17b6a6b46c2b3c17ba14bc5a16b4a40b14a4b2a18b7a2b50c3bc7b7c2b2a14c4a8ba6ba4b3a40b13a24b7a2b22c5b25cb2c3b15a13c4a7bc2a5c2a4b4a40b2a2b7a24b31c8b6c2b35a9bc5a10c4a5ca4b3a41b2ab7a24b7c3b21c9b4c5b26a2b2a3ba8c3ba11c7a3c2a5b2a41b10a24b8c2b15c5bc9b3c6b25a17c2a12c8a3c3a4ba43b2ab3aba24b26c14b3c6b26a18ca12c8a3c3a48b2a2b2a26b32c7b3c6b27a31c11a52bab3a25b8cb22c7b4c6b25a2b2a6ba6ca16c11a8ca46b3a22b35c3b7c5b25a5ba3b2a5c3a11c3ac11a8c2a45b2a21b47c4b20a2b3a5b2a3ba18cac15a8c3a44b2a19b29cb18c4b21a10b3a20c18a5bc4a45ba19b48c4b21a33c20a4c4ba64b32cb16c4b10c4b8a32c20a5c4a63b34cb11cb4c2b5cb5c4b9a32c19a5c4a63b29cb5cb12cb2c2b9c5b14a28c16ba7c4a7ba54b29cb29cbc6b17a12cba12c18a2ca3c13b2a51b56cb2cbc6b18a11b2ab2a2b3a4bc17ac3a2c14a52b47cb2cbcb6c8b16cb2a9b9cba5c12b2c2bc4a2c13a51b38c2b21c8b21a4b14a6c20a2c13ba45bab40c3b15cb5c10b4cb14a3b15a5bc19a3c14a43b43c7b8c2bc3bc14b3cb14a3b15a3bc38a42b43c6b8c27b14a3b15a2c35a3c3a40b43c4b10c13b2c13b14a2b17ac34a5c3a38b29c2b10cbc5b7c15bc14b15a2b17ac34a6c2a37b28c4b3cb6c3bc3b4c16bcbc14b15a2b18c33a45b29c21b3c3bc8bc6bc14b36c13b2c16a47b40c2bc22bc20b37c13bc16a50b25c7b2c29b2c18b12c2b24c12bc16a50b24c37bc2bc18b11c2b25c11bc16a51b30cb16c14bcb2c18b39c9b2c19a48b27c14b2c17bc2b2c17b37a3b4c3b3c4bc15a49b34cb5c6b2c2bc9bc14ac4b37a4b5cba3c4ba2c14a49b34cba2b9cbcbc6b4c5bc7ac3b38a7b4a3c5a2cac4ac9a47b27c5ba4c9b3c7b6c3b7ca2c2b39a9ba4c5ba3c2a3c9a47b32a3b13cbc6b8cb7cacb16cb24a15c4a6cac3bc6a46b18a2b13a4b8cb2cb2c5b17cacb40a9ba2ba4c4a5c2a3c7a45b18a4b12a4c9b7c3b12cb5c2b41a8b2cb3aba3cba8c7a35ba11b18a5b51c2b40a6ca2b2c3a2b2a12c3a3c2a34ba12b11a12b36ab14cb13c2b22ab2a5bca3c4ba2ba2c3a7c3ba2c2a48b9a13b13cb15ab5a3b13c2b13cb21a3ba5bca3c4ba2ba2c4aca7c2a2ca49b7a16b20ab4a12b11c5b10c3b20a3ba5bc2a2c5a4c8a6c2a54ba2b2a16b2a2b14a11b2a2b3ab10c6b6c7b19a4b2a5cba3cb3a4c9a4ca83b9a12b20c6b5c8b19a3b4a4bca3b5a4bc12ba83b6a14b10ab9c5b3c2bc7b19a5b2a10b7a4c11a96b3a5b10ab9c4bc11b24a3ba9b6cba4c3bc4acba96b2a7b9ab11c2bc7b2c2b25a12b6ca5c2a2c2a101b3a6b11ab12c3bc2b30a13b5ca9c2a97b3ab3a6b10a2b48a13b2ab3a9c2a97b4a11b8a3b47a17b2a9c3a94b6a11b9a2b22cb24a16b4a9ca94b8a11b8a3b21cb6cb18a15b4a9cab2a89b9a11b9a3b47a16b4a10ba69b2a16b2ab9a11b9a3b47a16b4a10ba85b14a11b9a3ba2b45a6b2a7b4a95b15a23b6a2b2cb37a7b2a78b3ab2a19b17a22b8a2b6cb3cb28a24b2a59b8a17b4c2bc3b8a23b7a3b44a19b2a3b2a51b11a17b19a28ba4b12a2b30a18b2a3b2a48b13a17b3cbc7b3cb4a34b11a3b3ab25a23b2a45b15a16b5cb4c3ab3cb4a34b4cb6a4b2a2b7cb12cb3a24ba45b15a14b12a5b5a36b5cb5a5b2a2b18c2b3a2c2a20ba46b14a13b5c3b4a47b11a6b2ab18c3b2abc3a66b14a12b2c3bc2b6a45b12a10b12cb4c2b5c4a65b13a11b16a44b3ab7a13b9a3b5c2b5c3ba63b15a3b2ab9c4b6a2ba47b4a18b6a3b5c2b3c5a65ba7b13c2b5c5b9a47b2a8b2a9b6a5b5c2b2c5a65bab2ab3a3ba2b26a7b2a48b6a8b4a7b4cb4c2ba66b3cbc2b2a4b5c8b3c4b7a5b3a29b6a13b10a5b3a8b4cba2b3a66b4c4bca4b3c11bc4b2c3b4a5b3a27b11a8b5cb6a5ba8b5cba71b3c7ba2b4c23b2a5b3a25b15aba2b7c3b8a10b4c2ba70b2c10b6c14b2c7b2a6ba24b5c2b2c2b17c5b7a9b4c2ba69b2c11b6c14bcb2c7a31b5c3b2cb3cb13c5b4c2b2a7b5c3b2aba65bc12b4c2bc12b4cb2c5a31b5c2bc2b13cb4c6b7a8b3c5b2ca63babc12b3c3b2c10b6abc4ba32b4c5b11cb5c10b4a9b2c5b2ca60b2cb3c11b4c15b6a3bc3a33b3c6b15c11b6a7b2c2a3c2b3a13ba43c5b2c14bc15b6a4b2a35b3c5b2cbc2bc2b5c11b3cb4a7b2a5b2aba13ba43c6b2c30b6a15b2a23b4c3bc9b5c10b10a14ba55b2abc6b2c30b6ca13b3a24b4c14b3c5bc4b6cb3a69b5c10b2c27bc2bc2a7b5a28b5c11bcb6c2bc5b4c3b2a12ba18ba37bab4c9b3c10bc22a6b6a28b9c3bcb7c10bc8a11b3a17ba39b3c37bc8a8b3a29b20c19ba9b5a58b2c36b2c6a11b3a29b19c9b2c5b4a8b6a57bcbc5bcbc23b7c5a13b2a35b7cb5c5bca2b2c5b2a10b6a55c34b8c4a15b2a33b4ab4ca3b3c7ababc4b2a11b5a54c30b14cb3a49b4a2b4a3b5c6ba3c4b2a70c14a2c12b9a5b2cb4a36b3a10b2a2c3a4b5c6b2a2bc3bca67ba2c14a2c7b13a6c6ba34b5a11ba2c3a2b2a3b2c6b3abc3bca66c2bac13a3c7b7a11c11ba30b4a16c2a8bc6b3a2c3b2a66c16ba3c2b10a13c13a30b3a25b2c5ba5c4b2a65cb7c8b14a16c12a30b5a23b3c2b2a6c5a66c13b6c2b6a20c9a31b6a23b6a7bc4a66b11cb4a2b2c2b4a20bc8a6b2a23b7a2ba21b5a7b2c4a65b9c3ba5bc5b2ac2a17c5acba6b3a22b4a2b6a21b5a8c4a66c11ba6c10a18c2a11b2a23b2aba2b5a21cba3b2a7c4a66b7cbcba8bc8a31ba25ba4b4a21c2a4b2a7c4a65b9ca12c2a2c2a33ba30b2a6b4a17b2a8b5a65bc7a52b4a26b2a2b9a17b3a9ba69b3a2ba50b6a27b9a20b3a78b2a43b2a9b3a31b8a21b4a77b2a43b2a9b2a32b6a23b4a121b4a41b7a23b3a123b3a41b8a149ba42b5ab2a35ba10ba75b2a66b7a2b2a31b5a9ba75b2a66b8a2ba31b5a8b2a75ba2b2a64b4ab2a36b2a10ba192b2a196b5a194b6a193b7a81b3a109b7a81b2a110b7a78b5a111b2a82b2a115ba660";
+        const HK_18_DISTRICTS = [{"id": 1, "zh": "北區", "en": "North", "lx": 120, "ly": 17, "small": false, "poly": [[86, 17], [96, 12], [108, 6], [120, 4], [132, 8], [144, 12], [166, 8], [166, 25], [144, 27], [130, 25], [118, 25], [106, 29], [94, 29], [86, 24]]}, {"id": 2, "zh": "元朗區", "en": "Yuen Long", "lx": 72, "ly": 39, "small": false, "poly": [[34, 42], [44, 34], [56, 26], [68, 22], [80, 18], [86, 17], [86, 24], [94, 29], [95, 44], [91, 54], [77, 56], [65, 54], [53, 46], [34, 46]]}, {"id": 3, "zh": "屯門區", "en": "Tuen Mun", "lx": 48, "ly": 57, "small": false, "poly": [[12, 44], [34, 46], [53, 46], [65, 54], [71, 62], [71, 73], [42, 73], [12, 70]]}, {"id": 4, "zh": "大埔區", "en": "Tai Po", "lx": 108, "ly": 41, "small": false, "poly": [[94, 29], [106, 29], [118, 25], [130, 25], [144, 27], [166, 25], [186, 0], [200, 0], [200, 52], [166, 49], [154, 46], [140, 46], [128, 50], [118, 50], [106, 54], [91, 54], [95, 44]]}, {"id": 5, "zh": "沙田區", "en": "Sha Tin", "lx": 124, "ly": 61, "small": false, "poly": [[106, 54], [118, 50], [128, 50], [140, 46], [146, 56], [144, 66], [134, 72], [126, 75], [114, 75], [106, 74], [102, 66], [102, 58]]}, {"id": 6, "zh": "荃灣區", "en": "Tsuen Wan", "lx": 86, "ly": 62, "small": false, "poly": [[65, 54], [77, 56], [91, 54], [106, 54], [102, 58], [102, 66], [106, 74], [98, 74], [92, 71], [81, 71], [79, 86], [72, 91], [64, 93], [53, 92], [56, 80], [71, 73], [71, 62]]}, {"id": 7, "zh": "葵青區", "en": "Kwai Tsing", "lx": 88, "ly": 76, "small": true, "poly": [[81, 71], [92, 71], [98, 74], [106, 74], [105, 80], [96, 81], [93, 84], [79, 84], [79, 82]]}, {"id": 8, "zh": "西貢區", "en": "Sai Kung", "lx": 158, "ly": 54, "small": false, "poly": [[140, 46], [154, 46], [166, 49], [200, 52], [200, 120], [141, 114], [140, 102], [138, 93], [136, 91], [132, 84], [128, 78], [126, 75], [134, 72], [144, 66], [146, 56]]}, {"id": 10, "zh": "深水埗區", "en": "Sham Shui Po", "lx": 107, "ly": 79, "small": true, "poly": [[95, 81], [105, 80], [106, 74], [114, 75], [113, 81], [108, 84], [104, 86], [95, 86]]}, {"id": 11, "zh": "油尖旺區", "en": "Yau Tsim Mong", "lx": 110, "ly": 87, "small": true, "poly": [[104, 86], [108, 84], [113, 81], [114, 86], [114, 93.2], [104, 93.2]]}, {"id": 12, "zh": "九龍城區", "en": "Kowloon City", "lx": 116, "ly": 82, "small": true, "poly": [[113, 81], [114, 75], [117, 77], [119, 81], [124, 82], [127, 88], [124, 91.5], [114, 92.5], [114, 86]]}, {"id": 13, "zh": "黃大仙區", "en": "Wong Tai Sin", "lx": 121, "ly": 78, "small": true, "poly": [[114, 75], [126, 75], [128, 78], [124, 82], [119, 81], [117, 77]]}, {"id": 14, "zh": "觀塘區", "en": "Kwun Tong", "lx": 130, "ly": 86, "small": true, "poly": [[124, 82], [128, 78], [132, 84], [136, 91], [135.5, 93.2], [127, 92.5], [127, 88]]}, {"id": 15, "zh": "中西區", "en": "Central & Western", "lx": 101, "ly": 99, "small": true, "poly": [[90, 93.3], [110, 93.3], [110, 102], [104, 103], [95, 104], [90, 102]]}, {"id": 16, "zh": "灣仔區", "en": "Wan Chai", "lx": 114, "ly": 98, "small": true, "poly": [[110, 93.3], [118, 93.3], [118, 103], [110, 102]]}, {"id": 17, "zh": "東區", "en": "Eastern", "lx": 127, "ly": 99, "small": true, "poly": [[118, 91.5], [126, 91.8], [133, 93.5], [140, 94.5], [140, 107], [130, 107], [124, 104], [118, 103]]}, {"id": 18, "zh": "南區", "en": "Southern", "lx": 118, "ly": 111, "small": false, "poly": [[95, 104], [104, 103], [110, 102], [118, 103], [124, 104], [130, 107], [140, 107], [140, 128], [110, 128], [108, 114.5], [101, 114.5], [96, 111]]}, {"id": 9, "zh": "離島區", "en": "Islands", "lx": 35, "ly": 106, "small": false, "poly": [[0, 76], [56, 80], [53, 92], [64, 93], [72, 91], [78, 96], [78, 110], [96, 111], [101, 114.5], [108, 114.5], [110, 128], [160, 128], [160, 144], [0, 144]]}];
+        const HK_LANDMARKS = [{"did": 1, "icon": "🚄", "zh": "羅湖口岸", "en": "Lo Wu", "gx": 108, "gy": 12, "remote": true}, {"did": 1, "icon": "⛰️", "zh": "紅花嶺", "en": "Robin's Nest", "gx": 142, "gy": 16, "remote": true}, {"did": 2, "icon": "🦢", "zh": "濕地公園", "en": "Wetland Park", "gx": 54, "gy": 34, "remote": true}, {"did": 2, "icon": "🌾", "zh": "米埔", "en": "Mai Po", "gx": 79, "gy": 25, "remote": true}, {"did": 2, "icon": "🏯", "zh": "屏山文物", "en": "Ping Shan", "gx": 78, "gy": 48, "remote": false}, {"did": 3, "icon": "🏔️", "zh": "青山", "en": "Castle Peak", "gx": 34, "gy": 54, "remote": true}, {"did": 3, "icon": "🏖️", "zh": "黃金海岸", "en": "Gold Coast", "gx": 62, "gy": 64, "remote": false}, {"did": 4, "icon": "🌳", "zh": "林村許願樹", "en": "Lam Tsuen", "gx": 104, "gy": 46, "remote": false}, {"did": 4, "icon": "💧", "zh": "船灣淡水湖", "en": "Plover Cove", "gx": 143, "gy": 30, "remote": true}, {"did": 4, "icon": "🏝️", "zh": "塔門", "en": "Tap Mun", "gx": 167, "gy": 42, "remote": true}, {"did": 5, "icon": "🏇", "zh": "沙田馬場", "en": "Racecourse", "gx": 119, "gy": 63, "remote": false}, {"did": 5, "icon": "⛰️", "zh": "馬鞍山", "en": "Ma On Shan", "gx": 138, "gy": 56, "remote": false}, {"did": 6, "icon": "🏔️", "zh": "大帽山", "en": "Tai Mo Shan", "gx": 88, "gy": 58, "remote": false}, {"did": 6, "icon": "🎢", "zh": "迪士尼", "en": "Disneyland", "gx": 64, "gy": 85, "remote": false}, {"did": 7, "icon": "🚢", "zh": "青衣貨櫃港", "en": "Tsing Yi Port", "gx": 84, "gy": 76, "remote": false}, {"did": 8, "icon": "🌋", "zh": "地質公園", "en": "Geopark", "gx": 172, "gy": 57, "remote": true}, {"did": 8, "icon": "⛵", "zh": "西貢碼頭", "en": "Sai Kung Pier", "gx": 151, "gy": 69, "remote": false}, {"did": 8, "icon": "🏙️", "zh": "將軍澳", "en": "Tseung Kwan O", "gx": 143, "gy": 92, "remote": false}, {"did": 9, "icon": "✈️", "zh": "香港機場", "en": "HK Airport", "gx": 28, "gy": 88, "remote": true}, {"did": 9, "icon": "🗿", "zh": "天壇大佛", "en": "Big Buddha", "gx": 17, "gy": 111, "remote": true}, {"did": 9, "icon": "🏘️", "zh": "梅窩", "en": "Mui Wo", "gx": 50, "gy": 104, "remote": true}, {"did": 9, "icon": "⛵", "zh": "南丫島", "en": "Lamma Island", "gx": 96, "gy": 122, "remote": true}, {"did": 10, "icon": "💻", "zh": "高登商場", "en": "Golden Arcade", "gx": 101, "gy": 82, "remote": false}, {"did": 11, "icon": "🕰️", "zh": "尖沙咀鐘樓", "en": "Clock Tower", "gx": 110, "gy": 90, "remote": false}, {"did": 12, "icon": "🏟️", "zh": "啟德體育園", "en": "Kai Tak Park", "gx": 122, "gy": 86, "remote": false}, {"did": 13, "icon": "🏮", "zh": "黃大仙祠", "en": "Wong Tai Sin", "gx": 122, "gy": 76, "remote": false}, {"did": 14, "icon": "🏢", "zh": "觀塘海濱", "en": "Kwun Tong", "gx": 132, "gy": 85, "remote": false}, {"did": 15, "icon": "🚋", "zh": "太平山頂", "en": "The Peak", "gx": 97, "gy": 99, "remote": false}, {"did": 16, "icon": "🌺", "zh": "金紫荊廣場", "en": "Golden Bauhinia", "gx": 114, "gy": 98, "remote": false}, {"did": 17, "icon": "⚓", "zh": "海防博物館", "en": "Coastal Defence", "gx": 132, "gy": 101, "remote": false}, {"did": 18, "icon": "🐬", "zh": "海洋公園", "en": "Ocean Park", "gx": 110, "gy": 111, "remote": false}, {"did": 18, "icon": "🏖️", "zh": "赤柱", "en": "Stanley", "gx": 132, "gy": 117, "remote": true}].map(lm => ({
+            ...lm,
+            gi: lm.gy * GRID_W + lm.gx,
+            wx: lm.gx * CELL_SIZE + CELL_SIZE / 2,
+            wy: lm.gy * CELL_SIZE + CELL_SIZE / 2
+        }));
+
+        const PLAYER_PALETTE = [
+            { name: "鮮紅", fill: "#ef4444", dark: "#991b1b" },
+            { name: "琥珀金", fill: "#f59e0b", dark: "#92400e" },
+            { name: "翠綠", fill: "#10b981", dark: "#065f46" },
+            { name: "天藍", fill: "#38bdf8", dark: "#0369a1" },
+            { name: "亮紫", fill: "#c084fc", dark: "#6b21a8" },
+            { name: "玫瑰粉", fill: "#fb7185", dark: "#9f1239" }
+        ];
+        const AVATARS = ["🦊", "🐼", "🦁", "🐸", "🐱", "🐶"];
+        const DEFAULT_NAMES = ["玩家 1", "電腦 2", "電腦 3", "電腦 4", "電腦 5", "電腦 6"];
+
+        const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+        function packRGBA(r, g, b, a = 255) {
+            return IS_LITTLE_ENDIAN
+                ? (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0
+                : (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255)) >>> 0;
+        }
+        function hexToRGB(hex) {
+            const h = hex.replace('#', '');
+            return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+        }
+        function blendRGB(base, overlay, alpha) {
+            const inv = 1 - alpha;
+            return [
+                Math.round(base[0] * inv + overlay[0] * alpha),
+                Math.round(base[1] * inv + overlay[1] * alpha),
+                Math.round(base[2] * inv + overlay[2] * alpha)
+            ];
+        }
+        const PALETTE_RGB = PLAYER_PALETTE.map(p => hexToRGB(p.fill));
+
+        function pointInGridPoly(x, y, poly) {
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+                if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+            }
+            return inside;
+        }
+
+        function buildHongKongMask() {
+            const terrain = new Uint8Array(GRID_W * GRID_H);
+            const mask = new Uint8Array(GRID_W * GRID_H);
+            const districtGrid = new Uint8Array(GRID_W * GRID_H);
+            const compSize = new Int32Array(GRID_W * GRID_H);
+            const codeMap = { a: 0, b: 1, c: 2 };
+            let idx = 0, totalLand = 0;
+            const re = /([abc])(\d*)/g;
+            let m;
+            while ((m = re.exec(HK_TERRAIN_RLE)) !== null) {
+                const val = codeMap[m[1]];
+                const cnt = m[2] ? parseInt(m[2], 10) : 1;
+                terrain.fill(val, idx, idx + cnt);
+                if (val > 0) { mask.fill(1, idx, idx + cnt); totalLand += cnt; }
+                idx += cnt;
+            }
+            // 計算 18 區歸屬
+            for (let y = 0; y < GRID_H; y++) {
+                const row = y * GRID_W;
+                for (let x = 0; x < GRID_W; x++) {
+                    if (mask[row + x] !== 1) continue;
+                    const cx = x + 0.5, cy = y + 0.5;
+                    for (let k = 0; k < HK_18_DISTRICTS.length; k++) {
+                        if (pointInGridPoly(cx, cy, HK_18_DISTRICTS[k].poly)) {
+                            districtGrid[row + x] = HK_18_DISTRICTS[k].id;
+                            break;
+                        }
+                    }
+                }
+            }
+            // 預計算每個陸地格所屬島嶼的連通面積（供精準判斷小離島開局補償）
+            const vis = new Uint8Array(GRID_W * GRID_H);
+            const q = new Int32Array(GRID_W * GRID_H);
+            for (let i = 0; i < GRID_W * GRID_H; i++) {
+                if (mask[i] !== 1 || vis[i]) continue;
+                let head = 0, tail = 0;
+                vis[i] = 1;
+                q[tail++] = i;
+                while (head < tail) {
+                    const cur = q[head++];
+                    const x = cur % GRID_W, y = (cur - x) / GRID_W;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const ny = y + dy;
+                        if (ny < 0 || ny >= GRID_H) continue;
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+                            const nx = x + dx;
+                            if (nx < 0 || nx >= GRID_W) continue;
+                            const ni = ny * GRID_W + nx;
+                            if (mask[ni] === 1 && !vis[ni]) {
+                                vis[ni] = 1;
+                                q[tail++] = ni;
+                            }
+                        }
+                    }
+                }
+                for (let k = 0; k < tail; k++) compSize[q[k]] = tail;
+            }
+            return { terrain, mask, districtGrid, compSize, totalLand };
+        }
+        const HK_MAP = buildHongKongMask();
+
+        function getBaseRadiusForPlayerCount(n) {
+            if (n <= 2) return 7;
+            if (n === 3) return 6;
+            if (n === 4) return 5;
+            return 4;
+        }
+        function getFullCircleArea(r) {
+            const r2 = r * r + 1;
+            let cnt = 0;
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    if (dx * dx + dy * dy <= r2) cnt++;
+                }
+            }
+            return cnt;
+        }
+
+        function encodeRLE(arr) {
+            const out = [];
+            let cur = arr[0], run = 1;
+            for (let i = 1; i < arr.length; i++) {
+                if (arr[i] === cur) run++;
+                else { out.push(cur, run); cur = arr[i]; run = 1; }
+            }
+            out.push(cur, run);
+            return out;
+        }
+        function decodeRLE(rle, target) {
+            let idx = 0;
+            for (let i = 0; i < rle.length; i += 2) {
+                target.fill(rle[i], idx, idx + rle[i + 1]);
+                idx += rle[i + 1];
+            }
+        }
+
+        // =========================================================================
+        // 2. 回合制策略主程式 v3
+        // =========================================================================
+        class HKTurnStrategyApp {
+            constructor() {
+                this.players = [];
+                this.usedHeroNames = [];
+                this.rosterFilter = '全部';
+
+                this.ownerGrid = new Uint8Array(GRID_W * GRID_H);
+                this.wallGrid = new Uint8Array(GRID_W * GRID_H);
+                this.bridgeGrid = new Uint8Array(GRID_W * GRID_H); // 0=非橋, 1=施工中, 2=完工橋樑(永久土地)
+                this.bridgeProjects = []; // [{ id, ownerSlot, cells, progress, totalSteps, midGx, midGy, endGx, endGy }]
+
+                this.round = 1;
+                this.turnIndex = 0;
+                this.apLeft = 3;
+                this.baseRadius = 5;
+                this.endTriggered = false;
+                this.gameOver = false;
+                this.totalClaimedLandPct = 0;
+
+                this.isTransitioningTurn = false;
+                this.turnTimerId = null;
+                this.botTimerId = null;
+                this.bannerTimerId = null;
+
+                this.selectedAction = 'claim';
+                this.bridgeStart = null;
+                this.hoverCell = null;
+                this.lastPulse = null;
+                this.showDistricts = true;
+                this.pendingDice = null;
+                this.pendingRewardQueue = [];
+                this.pendingRewardAfterCb = null;
+
+                this.camX = WORLD_W / 2;
+                this.camY = WORLD_H / 2;
+                this.zoom = null;
+                this.pointers = new Map();
+                this.dragMoved = false;
+                this.panLast = null;
+                this.pinchDist = null;
+                this.downPos = null;
+
+                this.offCanvas = document.createElement('canvas');
+                this.offCanvas.width = OFF_W;
+                this.offCanvas.height = OFF_H;
+                this.offCtx = this.offCanvas.getContext('2d');
+                this.offImg = this.offCtx.createImageData(OFF_W, OFF_H);
+                this.offBuf32 = new Uint32Array(this.offImg.data.buffer);
+                this.mapDirty = true;
+
+                this.setupConfig = Array.from({ length: 6 }, (_, i) => ({
+                    name: DEFAULT_NAMES[i],
+                    avatar: AVATARS[i],
+                    isBot: i >= 1
+                }));
+
+                this.checkSaveAvailable();
+                this.renderSetupPlayers();
+                this.bindCanvasEvents();
+                this.startRenderLoop();
+            }
+
+            // ==================== 300 名香港英雄池管理 ====================
+            drawRandomHero() {
+                const usedSet = new Set(this.usedHeroNames);
+                let avail = HK_HERO_POOL.filter(h => !usedSet.has(h.n));
+                if (avail.length === 0) {
+                    // 若整場極罕見耗盡全部 300 名，僅保留目前存活在場上者的名字，重新洗牌
+                    const activeSet = new Set();
+                    for (const p of this.players) {
+                        for (const h of (p.heroList || [])) activeSet.add(h.n);
+                    }
+                    this.usedHeroNames = Array.from(activeSet);
+                    avail = HK_HERO_POOL.filter(h => !activeSet.has(h.n));
+                    if (avail.length === 0) avail = HK_HERO_POOL.slice();
+                }
+                const picked = avail[Math.floor(Math.random() * avail.length)];
+                this.usedHeroNames.push(picked.n);
+                return { n: picked.n, c: picked.c };
+            }
+
+            grantHeroToPlayer(p) {
+                if (!Array.isArray(p.heroList)) p.heroList = [];
+                const hero = this.drawRandomHero();
+                p.heroList.push(hero);
+                return hero;
+            }
+
+            heroTag(h) {
+                return h ? `【${h.c}】${h.n}` : '無名英雄';
+            }
+
+            openHeroRoster(filterCat = null) {
+                if (filterCat) this.rosterFilter = filterCat;
+                const modal = document.getElementById('hero-roster-modal');
+                const tabs = document.getElementById('roster-tabs');
+                const grid = document.getElementById('roster-grid');
+                const stats = document.getElementById('roster-stats');
+
+                // 建立每位英雄目前狀態對照表
+                const activeOwnerMap = new Map();
+                const fallenOwnerMap = new Map();
+                for (const p of this.players) {
+                    for (const h of (p.heroList || [])) activeOwnerMap.set(h.n, p);
+                    for (const h of (p.fallenHeroes || [])) fallenOwnerMap.set(h.n, p);
+                }
+
+                const cats = ['全部', '政治', '樂壇', '影視', '網紅', '各界'];
+                tabs.innerHTML = cats.map(c => {
+                    const cnt = c === '全部' ? HK_HERO_POOL.length : (HK_HERO_GROUPS[c]?.length || 0);
+                    const act = this.rosterFilter === c;
+                    return `<button onclick="app.openHeroRoster('${c}')" class="px-3 py-1 rounded-xl text-xs font-black border transition ${act ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-white/5 text-sky-200 border-white/15 hover:bg-white/15'}">${c} (${cnt})</button>`;
+                }).join('');
+
+                stats.textContent = `在陣：${activeOwnerMap.size} 名 · 已陣亡：${fallenOwnerMap.size} 名 · 待召喚：${HK_HERO_POOL.length - activeOwnerMap.size - fallenOwnerMap.size} 名`;
+
+                const list = this.rosterFilter === '全部'
+                    ? HK_HERO_POOL
+                    : HK_HERO_POOL.filter(h => h.c === this.rosterFilter);
+
+                grid.innerHTML = list.map(h => {
+                    const catCls = HERO_CAT_COLORS[h.c] || 'bg-white/10 border-white/20 text-white';
+                    const ao = activeOwnerMap.get(h.n);
+                    const fo = fallenOwnerMap.get(h.n);
+                    let statusHtml = `<span class="text-[10px] text-slate-400">待召喚</span>`;
+                    let cardOpacity = '';
+                    if (ao) {
+                        const pal = PLAYER_PALETTE[ao.colorIdx];
+                        statusHtml = `<span class="text-[10px] font-black" style="color:${pal.fill}">${ao.avatar} 在陣</span>`;
+                    } else if (fo) {
+                        statusHtml = `<span class="text-[10px] text-rose-400/90">💀 已陣亡</span>`;
+                        cardOpacity = 'opacity-50';
+                    }
+                    return `
+                        <div class="p-2 rounded-xl bg-slate-900/75 border border-white/10 flex flex-col gap-1 ${cardOpacity}">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-black text-white truncate">${h.n}</span>
+                                <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${catCls}">${h.c}</span>
+                            </div>
+                            ${statusHtml}
+                        </div>
+                    `;
+                }).join('');
+
+                modal.classList.remove('hidden');
+            }
+
+            closeHeroRoster() {
+                document.getElementById('hero-roster-modal').classList.add('hidden');
+            }
+
+            clearTimers() {
+                if (this.turnTimerId) { clearTimeout(this.turnTimerId); this.turnTimerId = null; }
+                if (this.botTimerId) { clearTimeout(this.botTimerId); this.botTimerId = null; }
+            }
+
+            showView(id) {
+                ['view-setup', 'view-game', 'view-result'].forEach(v => {
+                    document.getElementById(v)?.classList.toggle('hidden', v !== id);
+                });
+                document.body.classList.toggle('in-game', id === 'view-game');
+            }
+
+            toast(msg, type = 'info') {
+                const box = document.getElementById('toast-container');
+                if (!box) return;
+                const colors = {
+                    info: 'bg-slate-900/95 border-cyan-400/60 text-cyan-100',
+                    success: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
+                    warning: 'bg-amber-950/95 border-amber-400/60 text-amber-100',
+                    error: 'bg-rose-950/95 border-rose-400/60 text-rose-100'
+                };
+                const el = document.createElement('div');
+                el.className = `px-4 py-2 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold ${colors[type] || colors.info}`;
+                el.textContent = msg;
+                box.appendChild(el);
+                while (box.children.length > 3) box.firstChild.remove();
+                setTimeout(() => el.remove(), 3100);
+            }
+
+            announceTurn(player) {
+                const el = document.getElementById('turn-announce-banner');
+                const dot = document.getElementById('turn-announce-dot');
+                const txt = document.getElementById('turn-announce-text');
+                if (!el || !player) return;
+                const pal = PLAYER_PALETTE[player.colorIdx];
+                dot.style.background = pal.fill;
+                txt.textContent = `第 ${this.round} 輪 · 輪到 ${player.avatar} ${player.name}${player.isBot ? '（電腦行動中）' : '（你的回合）'}`;
+                el.classList.remove('hidden', 'turn-banner-anim');
+                void el.offsetWidth;
+                el.classList.add('turn-banner-anim');
+                if (this.bannerTimerId) clearTimeout(this.bannerTimerId);
+                this.bannerTimerId = setTimeout(() => el.classList.add('hidden'), 1400);
+            }
+
+            // ==================== 開局與存檔系統 ====================
+            checkSaveAvailable() {
+                const box = document.getElementById('save-resume-box');
+                try {
+                    const raw = localStorage.getItem(SAVE_KEY);
+                    if (!raw) { box.classList.add('hidden'); return; }
+                    const data = JSON.parse(raw);
+                    if (!data || !Array.isArray(data.players) || data.gameOver) { box.classList.add('hidden'); return; }
+                    const cur = data.players[data.turnIndex]?.name || '玩家';
+                    document.getElementById('save-meta-text').textContent =
+                        `第 ${data.round} 輪 · 輪到「${cur}」（剩餘 ${data.apLeft ?? 3} 行動） · ${data.players.length} 位玩家`;
+                    box.classList.remove('hidden');
+                } catch (e) {
+                    box.classList.add('hidden');
+                }
+            }
+
+            buildSavePayload() {
+                return {
+                    v: 3,
+                    savedAt: Date.now(),
+                    round: this.round,
+                    turnIndex: this.turnIndex,
+                    apLeft: this.apLeft,
+                    baseRadius: this.baseRadius,
+                    endTriggered: this.endTriggered,
+                    gameOver: this.gameOver,
+                    usedHeroNames: this.usedHeroNames,
+                    players: this.players,
+                    bridgeProjects: this.bridgeProjects,
+                    ownerRLE: encodeRLE(this.ownerGrid),
+                    wallRLE: encodeRLE(this.wallGrid),
+                    bridgeRLE: encodeRLE(this.bridgeGrid)
+                };
+            }
+
+            saveGame(showMsg = false) {
+                if (this.gameOver || this.players.length === 0) return;
+                try {
+                    localStorage.setItem(SAVE_KEY, JSON.stringify(this.buildSavePayload()));
+                    if (showMsg) this.toast('💾 已儲存目前戰局進度！', 'success');
+                } catch (e) {
+                    if (showMsg) this.toast('儲存失敗：瀏覽器空間不足', 'error');
+                }
+            }
+
+            applyLoadedPayload(data) {
+                this.clearTimers();
+                this.isTransitioningTurn = false;
+                this.pendingDice = null;
+                this.pendingRewardQueue = [];
+                this.pendingRewardAfterCb = null;
+                document.getElementById('dice-modal').classList.add('hidden');
+                document.getElementById('landmark-reward-modal').classList.add('hidden');
+
+                this.round = data.round || 1;
+                this.turnIndex = data.turnIndex || 0;
+                this.apLeft = data.apLeft ?? 3;
+                this.baseRadius = data.baseRadius || getBaseRadiusForPlayerCount(data.players.length);
+                this.endTriggered = !!data.endTriggered;
+                this.gameOver = !!data.gameOver;
+                this.usedHeroNames = Array.isArray(data.usedHeroNames) ? data.usedHeroNames.slice() : [];
+
+                this.players = data.players.map(p => {
+                    const pl = {
+                        ...p,
+                        heroList: Array.isArray(p.heroList) ? p.heroList.slice() : [],
+                        fallenHeroes: Array.isArray(p.fallenHeroes) ? p.fallenHeroes.slice() : [],
+                        freeWalls: p.freeWalls ?? 0,
+                        freeBridges: p.freeBridges ?? 0
+                    };
+                    // 相容舊版 v2 存檔：將純數字 heroes 補抽成具名英雄
+                    if (!Array.isArray(p.heroList) && typeof p.heroes === 'number' && p.heroes > 0) {
+                        for (let k = 0; k < p.heroes; k++) this.grantHeroToPlayer(pl);
+                    }
+                    return pl;
+                });
+
+                this.bridgeProjects = (data.bridgeProjects || []).map(bp => {
+                    if (typeof bp.endGx !== 'number' || typeof bp.endGy !== 'number') {
+                        const lastC = bp.cells?.[bp.cells.length - 1] ?? 0;
+                        return { ...bp, endGx: lastC % GRID_W, endGy: Math.floor(lastC / GRID_W) };
+                    }
+                    return bp;
+                });
+
+                decodeRLE(data.ownerRLE, this.ownerGrid);
+                decodeRLE(data.wallRLE, this.wallGrid);
+                decodeRLE(data.bridgeRLE, this.bridgeGrid);
+                this.selectedAction = 'claim';
+                this.bridgeStart = null;
+                this.recomputeStats();
+                this.mapDirty = true;
+                this.resetCamera();
+                this.showView('view-game');
+                this.updateHUD();
+                this.announceTurn(this.getCurrentPlayer());
+                this.maybeRunBotTurn();
+            }
+
+            loadSavedGame() {
+                try {
+                    const raw = localStorage.getItem(SAVE_KEY);
+                    if (!raw) return;
+                    this.applyLoadedPayload(JSON.parse(raw));
+                    this.toast('✅ 已讀取存檔！', 'success');
+                } catch (e) {
+                    this.toast('讀取存檔失敗', 'error');
+                }
+            }
+
+            exportSaveJson() {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return;
+                const blob = new Blob([raw], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `hk_strategy_save_r${this.round}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 500);
+            }
+
+            importSaveJson(ev) {
+                const file = ev.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const data = JSON.parse(String(reader.result));
+                        if (!data || !Array.isArray(data.players) || !data.ownerRLE) throw new Error('bad');
+                        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+                        this.applyLoadedPayload(data);
+                        this.toast('✅ 已匯入並載入存檔！', 'success');
+                    } catch (e) {
+                        this.toast('存檔格式無效', 'error');
+                    }
+                };
+                reader.readAsText(file);
+                ev.target.value = '';
+            }
+
+            clearSaveData() {
+                localStorage.removeItem(SAVE_KEY);
+                this.checkSaveAvailable();
+                this.toast('已刪除存檔', 'info');
+            }
+
+            backToSetup() {
+                this.clearTimers();
+                this.isTransitioningTurn = false;
+                this.saveGame(false);
+                this.checkSaveAvailable();
+                this.showView('view-setup');
+            }
+
+            renderSetupPlayers() {
+                const n = parseInt(document.getElementById('sel-player-count').value, 10);
+                const list = document.getElementById('setup-players-list');
+                list.innerHTML = '';
+                for (let i = 0; i < n; i++) {
+                    const pal = PLAYER_PALETTE[i];
+                    const cfg = this.setupConfig[i];
+                    const card = document.createElement('div');
+                    card.className = 'p-2.5 rounded-xl bg-slate-900/75 border border-white/15 flex items-center gap-2';
+                    card.innerHTML = `
+                        <span class="w-4 h-4 rounded-full shrink-0 border border-white/80" style="background:${pal.fill}"></span>
+                        <span class="text-xl shrink-0">${cfg.avatar}</span>
+                        <input type="text" maxlength="10" value="${cfg.name}"
+                            class="setup-name-input flex-1 min-w-0 bg-transparent border-b border-white/20 text-xs font-bold text-white focus:outline-none focus:border-amber-400">
+                        <button type="button" class="setup-bot-btn px-2 py-1 rounded-lg text-[10px] font-black ${cfg.isBot ? 'bg-purple-600/80 text-white' : 'bg-emerald-500/80 text-slate-950'}">
+                            ${cfg.isBot ? '🤖 電腦' : '👤 真人'}
+                        </button>
+                    `;
+                    card.querySelector('.setup-name-input').oninput = (e) => { this.setupConfig[i].name = e.target.value; };
+                    card.querySelector('.setup-bot-btn').onclick = () => {
+                        this.setupConfig[i].isBot = !this.setupConfig[i].isBot;
+                        this.renderSetupPlayers();
+                    };
+                    list.appendChild(card);
+                }
+            }
+
+            startNewGame() {
+                this.clearTimers();
+                this.isTransitioningTurn = false;
+                this.pendingDice = null;
+                this.pendingRewardQueue = [];
+                this.pendingRewardAfterCb = null;
+                document.getElementById('dice-modal').classList.add('hidden');
+                document.getElementById('landmark-reward-modal').classList.add('hidden');
+
+                const n = parseInt(document.getElementById('sel-player-count').value, 10);
+                this.baseRadius = getBaseRadiusForPlayerCount(n);
+                const fullCircle = getFullCircleArea(this.baseRadius);
+                this.ownerGrid.fill(0);
+                this.wallGrid.fill(0);
+                this.bridgeGrid.fill(0);
+                this.bridgeProjects = [];
+                this.usedHeroNames = [];
+                this.round = 1;
+                this.turnIndex = 0;
+                this.apLeft = 3;
+                this.endTriggered = false;
+                this.gameOver = false;
+                this.selectedAction = 'claim';
+                this.bridgeStart = null;
+                this.lastPulse = null;
+
+                // 隨機抽選彼此距離最遠的 n 個地標作為起始據點（保留離島開局並精準補償）
+                const pickedLandmarks = this.pickWellSpacedLandmarks(n);
+                this.players = [];
+                const compMsgs = [];
+
+                for (let i = 0; i < n; i++) {
+                    const lmIdx = pickedLandmarks[i];
+                    const lm = HK_LANDMARKS[lmIdx];
+                    const cfg = this.setupConfig[i];
+                    const slot = i + 1;
+                    const player = {
+                        slot,
+                        name: (cfg.name || DEFAULT_NAMES[i]).trim() || DEFAULT_NAMES[i],
+                        avatar: cfg.avatar,
+                        isBot: cfg.isBot,
+                        colorIdx: i,
+                        heroList: [],
+                        fallenHeroes: [],
+                        freeWalls: 0,
+                        freeBridges: 0,
+                        baseLmIdx: lmIdx,
+                        landCells: 0,
+                        landmarksOwned: 0
+                    };
+
+                    const initCells = this.getConnectedLandCircle(lm.gx, lm.gy, this.baseRadius);
+                    for (const gi of initCells) this.ownerGrid[gi] = slot;
+
+                    // 精準小離島／狹窄堤壩補償：島嶼總面積 < 300 格，或起點面積低於滿圓 35%
+                    const islandSize = HK_MAP.compSize[lm.gi];
+                    if (islandSize < SMALL_ISLAND_THRESHOLD || initCells.length < fullCircle * NARROW_SPAWN_RATIO) {
+                        player.freeBridges += 1;
+                        const compHero = this.grantHeroToPlayer(player);
+                        compMsgs.push(`🏝️ ${player.avatar} ${player.name}（${lm.zh}）獲補償：免費橋×1＋${this.heroTag(compHero)}`);
+                    }
+                    this.players.push(player);
+                }
+
+                this.recomputeStats();
+                this.mapDirty = true;
+                this.resetCamera();
+                this.showView('view-game');
+                this.updateHUD();
+                this.saveGame(false);
+                this.announceTurn(this.getCurrentPlayer());
+                this.toast(`新局開始！基礎 2d6 vs 2d6（和局攻勝），起始半徑 ${this.baseRadius} 格`, 'success');
+                compMsgs.forEach(m => this.toast(m, 'warning'));
+                this.maybeRunBotTurn();
+            }
+
+            pickWellSpacedLandmarks(n) {
+                const indices = Array.from({ length: HK_LANDMARKS.length }, (_, i) => i);
+                let best = null, bestMinDist = -1;
+                for (let trial = 0; trial < 260; trial++) {
+                    const pool = indices.slice();
+                    for (let i = pool.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [pool[i], pool[j]] = [pool[j], pool[i]];
+                    }
+                    const chosen = pool.slice(0, n);
+                    let minD = Infinity;
+                    for (let i = 0; i < n; i++) {
+                        for (let j = i + 1; j < n; j++) {
+                            const a = HK_LANDMARKS[chosen[i]], b = HK_LANDMARKS[chosen[j]];
+                            const d = Math.hypot(a.gx - b.gx, a.gy - b.gy);
+                            if (d < minD) minD = d;
+                        }
+                    }
+                    if (minD > bestMinDist) { bestMinDist = minD; best = chosen; }
+                }
+                return best;
+            }
+
+            getConnectedLandCircle(cx, cy, r) {
+                const startGi = cy * GRID_W + cx;
+                if (HK_MAP.mask[startGi] !== 1) return [];
+                const r2 = r * r + 1;
+                const visited = new Set([startGi]);
+                const queue = [startGi];
+                let head = 0;
+                while (head < queue.length) {
+                    const cur = queue[head++];
+                    const x = cur % GRID_W, y = (cur - x) / GRID_W;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+                            const nx = x + dx, ny = y + dy;
+                            if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) continue;
+                            if ((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy) > r2) continue;
+                            const ngi = ny * GRID_W + nx;
+                            if (visited.has(ngi) || HK_MAP.mask[ngi] !== 1) continue;
+                            visited.add(ngi);
+                            queue.push(ngi);
+                        }
+                    }
+                }
+                return queue;
+            }
+
+            // ==================== 嚴格連通宣告範圍 ====================
+            isPassableTerritory(gi) {
+                return HK_MAP.mask[gi] === 1 || this.bridgeGrid[gi] === 2;
+            }
+
+            isAdjacentToOwn(gx, gy, slot) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if (dx === 0 && dy === 0) continue;
+                        const nx = gx + dx, ny = gy + dy;
+                        if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+                            const gi = ny * GRID_W + nx;
+                            if (this.ownerGrid[gi] === slot && this.isPassableTerritory(gi)) return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            getConnectedClaimCells(cx, cy, slot) {
+                const targetGi = cy * GRID_W + cx;
+                if (!this.isPassableTerritory(targetGi)) return { valid: false, reason: 'sea', cells: [] };
+
+                const r = this.baseRadius;
+                const r2 = r * r + 1;
+                const inCircle = new Set();
+                const seeds = [];
+
+                for (let dy = -r; dy <= r; dy++) {
+                    for (let dx = -r; dx <= r; dx++) {
+                        if (dx * dx + dy * dy > r2) continue;
+                        const gx = cx + dx, gy = cy + dy;
+                        if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) continue;
+                        const gi = gy * GRID_W + gx;
+                        if (!this.isPassableTerritory(gi)) continue;
+                        inCircle.add(gi);
+                        if (this.ownerGrid[gi] === slot || this.isAdjacentToOwn(gx, gy, slot)) {
+                            seeds.push(gi);
+                        }
+                    }
+                }
+
+                if (seeds.length === 0) return { valid: false, reason: 'not_adjacent', cells: [] };
+
+                const reached = new Set(seeds);
+                const queue = seeds.slice();
+                let head = 0;
+                while (head < queue.length) {
+                    const cur = queue[head++];
+                    const x = cur % GRID_W, y = (cur - x) / GRID_W;
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+                            const nx = x + dx, ny = y + dy;
+                            if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) continue;
+                            const ngi = ny * GRID_W + nx;
+                            if (!inCircle.has(ngi) || reached.has(ngi)) continue;
+                            reached.add(ngi);
+                            queue.push(ngi);
+                        }
+                    }
+                }
+
+                if (!reached.has(targetGi)) return { valid: false, reason: 'sea_blocked', cells: [] };
+                const hasNewCell = queue.some(c => this.ownerGrid[c] !== slot);
+                if (!hasNewCell) return { valid: false, reason: 'already_owned', cells: [] };
+                return { valid: true, reason: 'ok', cells: queue };
+            }
+
+            // ==================== 回合與統計 ====================
+            getCurrentPlayer() { return this.players[this.turnIndex]; }
+
+            recomputeStats() {
+                const counts = new Int32Array(8);
+                let totalClaimedLand = 0;
+                for (let i = 0; i < GRID_W * GRID_H; i++) {
+                    const o = this.ownerGrid[i];
+                    if (o > 0 && o <= 6) {
+                        counts[o]++;
+                        if (HK_MAP.mask[i] === 1) totalClaimedLand++;
+                    }
+                }
+                const lmCounts = new Int32Array(8);
+                for (let i = 0; i < HK_LANDMARKS.length; i++) {
+                    const o = this.ownerGrid[HK_LANDMARKS[i].gi];
+                    if (o > 0 && o <= 6) lmCounts[o]++;
+                }
+                this.players.forEach(p => {
+                    p.landCells = counts[p.slot] || 0;
+                    p.landmarksOwned = lmCounts[p.slot] || 0;
+                });
+                this.totalClaimedLandPct = (totalClaimedLand / Math.max(1, HK_MAP.totalLand)) * 100;
+                if (this.totalClaimedLandPct >= 70 && !this.endTriggered) {
+                    this.endTriggered = true;
+                    this.toast('🏁 全香港陸地佔有率已達 70%！本輪完成後即統一結算！', 'warning');
+                }
+            }
+
+            updateHUD() {
+                const p = this.getCurrentPlayer();
+                if (!p) return;
+                const pal = PLAYER_PALETTE[p.colorIdx];
+                const heroCnt = (p.heroList || []).length;
+
+                document.getElementById('hud-turn-dot').style.background = pal.fill;
+                document.getElementById('hud-turn-text').textContent = `第 ${this.round} 輪 · ${p.avatar} ${p.name}${p.isBot ? ' (電腦)' : ''}`;
+                document.getElementById('hud-ap-badge').textContent = `⚡ 行動 ${this.apLeft}/3`;
+                document.getElementById('hud-final-round-banner').classList.toggle('hidden', !this.endTriggered);
+
+                document.getElementById('badge-hero').textContent = `現有 ${heroCnt}`;
+                const fwBadge = document.getElementById('badge-free-wall');
+                fwBadge.classList.toggle('hidden', p.freeWalls <= 0);
+                fwBadge.textContent = `免費×${p.freeWalls}`;
+                const fbBadge = document.getElementById('badge-free-bridge');
+                fbBadge.classList.toggle('hidden', p.freeBridges <= 0);
+                fbBadge.textContent = `免費×${p.freeBridges}`;
+
+                const controlsLocked = p.isBot || this.isTransitioningTurn || this.gameOver || !!this.pendingDice || this.pendingRewardQueue.length > 0;
+                const actStyles = {
+                    claim:  ['bg-amber-400 text-slate-950 border-amber-200', 'bg-slate-800/90 text-white border-white/20 hover:bg-slate-700'],
+                    hero:   ['bg-rose-400 text-slate-950 border-rose-200', 'bg-slate-800/90 text-white border-white/20 hover:bg-slate-700'],
+                    wall:   ['bg-slate-200 text-slate-950 border-white', 'bg-slate-800/90 text-white border-white/20 hover:bg-slate-700'],
+                    bridge: ['bg-cyan-400 text-slate-950 border-cyan-200', 'bg-slate-800/90 text-white border-white/20 hover:bg-slate-700']
+                };
+
+                ['claim', 'hero', 'wall', 'bridge'].forEach(act => {
+                    const btn = document.getElementById(`act-${act}`);
+                    if (!btn) return;
+                    const active = (this.selectedAction === act) && !p.isBot;
+                    btn.className = `px-3 py-2 rounded-xl text-xs font-black border transition flex items-center gap-1 ${actStyles[act][active ? 0 : 1]}`;
+                    const canAfford = this.apLeft > 0 || (act === 'wall' && p.freeWalls > 0) || (act === 'bridge' && p.freeBridges > 0);
+                    btn.disabled = controlsLocked || !canAfford;
+                });
+                document.getElementById('btn-end-turn').disabled = controlsLocked;
+
+                // 召喚英雄浮動列：展示目前手上的具名英雄標籤
+                const showSummonBar = !controlsLocked && this.selectedAction === 'hero' && this.apLeft > 0;
+                document.getElementById('hero-summon-bar').classList.toggle('hidden', !showSummonBar);
+                if (showSummonBar) {
+                    const chipsEl = document.getElementById('hero-my-chips');
+                    if (heroCnt === 0) {
+                        chipsEl.innerHTML = `<span class="text-[11px] text-slate-400">目前未有在陣英雄</span>`;
+                    } else {
+                        chipsEl.innerHTML = p.heroList.map(h => {
+                            const cls = HERO_CAT_COLORS[h.c] || 'bg-white/10 border-white/20 text-white';
+                            return `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-bold ${cls}">${this.heroTag(h)}</span>`;
+                        }).join('');
+                    }
+                }
+
+                const hints = {
+                    claim: '🏴 點擊與自家領地或完工橋樑相連的陸地宣告（失敗仍可獲無主地）',
+                    hero: `🦸 現有 ${heroCnt} 名在陣英雄；點「確認召喚」隨機招募香港名人（1 行動）`,
+                    wall: p.freeWalls > 0
+                        ? `🧱 你有 ${p.freeWalls} 次免費圍牆！點自己領地免費築牆（0 行動）`
+                        : '🧱 點擊自己的一片領地築起防守圍牆（1 行動，守方 +1 骰）',
+                    bridge: this.bridgeStart
+                        ? (p.freeBridges > 0
+                            ? '🌉 已選起點！點對岸陸地，消耗免費橋樑 0 行動完工並建橋頭堡'
+                            : '🌉 已選起點！點對岸陸地（每 8 格海 1 行動；完工送半徑 3 格橋頭堡）')
+                        : (p.freeBridges > 0
+                            ? `🌉 你有 ${p.freeBridges} 座免費橋樑！點岸邊起點或施工中橋樑免費完工`
+                            : '🌉 點自己岸邊建新橋，完工自動佔領對岸半徑 3 格無主陸地')
+                };
+                document.getElementById('hud-mode-hint').textContent = p.isBot
+                    ? `🤖 ${p.name} 正在思考並執行行動...`
+                    : (hints[this.selectedAction] || '');
+
+                document.getElementById('hud-total-pct').textContent = `${this.totalClaimedLandPct.toFixed(1)}% / 70%`;
+                document.getElementById('hud-total-bar').style.width = `${Math.min(100, (this.totalClaimedLandPct / 70) * 100)}%`;
+
+                const sorted = this.players.slice().sort((a, b) => b.landCells - a.landCells);
+                document.getElementById('hud-players-list').innerHTML = sorted.map(pl => {
+                    const plPal = PLAYER_PALETTE[pl.colorIdx];
+                    const isCur = pl.slot === p.slot;
+                    const pct = ((pl.landCells / Math.max(1, HK_MAP.totalLand)) * 100).toFixed(1);
+                    return `
+                        <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-lg ${isCur ? 'bg-amber-400/20 border border-amber-400/50' : ''}">
+                            <div class="flex items-center gap-1 min-w-0">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${plPal.fill}"></span>
+                                <span class="truncate font-bold">${pl.avatar} ${pl.name}</span>
+                            </div>
+                            <span class="shrink-0 font-black text-amber-300 tabular-nums">${pct}% · 🏛${pl.landmarksOwned} · 🦸${(pl.heroList || []).length}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            selectAction(act) {
+                const p = this.getCurrentPlayer();
+                if (!p || p.isBot || this.gameOver || this.isTransitioningTurn) return;
+                this.selectedAction = act;
+                this.bridgeStart = null;
+                this.updateHUD();
+            }
+
+            confirmSummonHero() {
+                const p = this.getCurrentPlayer();
+                if (!p || p.isBot || this.gameOver || this.isTransitioningTurn || this.apLeft <= 0) return;
+                const hero = this.grantHeroToPlayer(p);
+                this.toast(`🦸 ${p.name} 召喚了 ${this.heroTag(hero)}！（目前共 ${p.heroList.length} 名）`, 'success');
+                this.selectedAction = 'claim';
+                this.consumeAP(1);
+            }
+
+            consumeAP(amount = 1) {
+                this.apLeft = Math.max(0, this.apLeft - amount);
+                this.recomputeStats();
+                this.mapDirty = true;
+                this.saveGame(false);
+
+                if (this.apLeft <= 0 && !this.pendingDice && this.pendingRewardQueue.length === 0) {
+                    this.isTransitioningTurn = true;
+                    this.updateHUD();
+                    if (this.turnTimerId) clearTimeout(this.turnTimerId);
+                    this.turnTimerId = setTimeout(() => {
+                        this.turnTimerId = null;
+                        this.isTransitioningTurn = false;
+                        this.endCurrentTurn(false);
+                    }, 580);
+                } else {
+                    this.updateHUD();
+                }
+            }
+
+            endCurrentTurn(manual = false) {
+                if (this.gameOver || this.pendingDice || this.pendingRewardQueue.length > 0) return;
+                if (manual && this.isTransitioningTurn) return;
+                this.clearTimers();
+                this.isTransitioningTurn = false;
+                this.bridgeStart = null;
+                this.selectedAction = 'claim';
+
+                this.turnIndex++;
+                if (this.turnIndex >= this.players.length) {
+                    this.turnIndex = 0;
+                    if (this.endTriggered) {
+                        this.finishGame();
+                        return;
+                    }
+                    this.round++;
+                }
+                this.apLeft = 3;
+                this.saveGame(false);
+                this.updateHUD();
+                this.announceTurn(this.getCurrentPlayer());
+                this.maybeRunBotTurn();
+            }
+
+            finishGame() {
+                this.clearTimers();
+                this.gameOver = true;
+                localStorage.removeItem(SAVE_KEY);
+                const sorted = this.players.slice().sort((a, b) => (b.landCells - a.landCells) || (b.landmarksOwned - a.landmarksOwned));
+                document.getElementById('result-meta').textContent =
+                    `共完成 ${this.round} 輪（每位玩家總回合數完全相同） · 全港陸地佔有率 ${this.totalClaimedLandPct.toFixed(1)}%`;
+                document.getElementById('result-list').innerHTML = sorted.map((pl, idx) => {
+                    const pal = PLAYER_PALETTE[pl.colorIdx];
+                    const pct = ((pl.landCells / Math.max(1, HK_MAP.totalLand)) * 100).toFixed(1);
+                    const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                    const aliveH = (pl.heroList || []).map(h => h.n).join('、') || '無';
+                    return `
+                        <div class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-7 font-black text-center shrink-0">${medal}</span>
+                                <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${pal.fill}"></span>
+                                <span class="text-2xl shrink-0">${pl.avatar}</span>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-black">${pl.name} ${pl.isBot ? '<span class="text-[10px] text-purple-300">(電腦)</span>' : ''}</div>
+                                    <div class="text-[11px] text-sky-300 truncate">🏛 地標 ${pl.landmarksOwned} · 存活英雄(${(pl.heroList || []).length})：${aliveH} · 陣亡 ${(pl.fallenHeroes || []).length}</div>
+                                </div>
+                            </div>
+                            <div class="text-lg font-black text-amber-300 tabular-nums shrink-0">${pct}%</div>
+                        </div>
+                    `;
+                }).join('');
+                this.showView('view-result');
+            }
+
+            // ==================== 地圖點擊與 4 大行動 ====================
+            handleMapClick(gx, gy) {
+                if (this.gameOver || this.isTransitioningTurn || this.pendingDice || this.pendingRewardQueue.length > 0) return;
+                const p = this.getCurrentPlayer();
+                if (!p || p.isBot) return;
+                if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return;
+                const gi = gy * GRID_W + gx;
+
+                if (this.selectedAction === 'claim') {
+                    if (this.apLeft <= 0) return;
+                    this.tryClaimAt(p, gx, gy);
+                } else if (this.selectedAction === 'wall') {
+                    if (this.apLeft <= 0 && p.freeWalls <= 0) return;
+                    if (this.ownerGrid[gi] !== p.slot || HK_MAP.mask[gi] !== 1) {
+                        this.toast('請點擊自己擁有的陸地來建設圍牆！', 'warning');
+                        return;
+                    }
+                    this.placeWallAt(p, gx, gy);
+                } else if (this.selectedAction === 'hero') {
+                    if (this.apLeft <= 0) return;
+                    this.confirmSummonHero();
+                } else if (this.selectedAction === 'bridge') {
+                    if (this.apLeft <= 0 && p.freeBridges <= 0) return;
+                    this.handleBridgeClick(p, gx, gy);
+                }
+            }
+
+            tryClaimAt(p, gx, gy) {
+                const res = this.getConnectedClaimCells(gx, gy, p.slot);
+                if (!res.valid) {
+                    if (res.reason === 'sea') this.toast('海洋不能被佔領！請先「🌉 建築橋樑」連接對岸陸地。', 'warning');
+                    else if (res.reason === 'sea_blocked') this.toast('不能隔海宣告領地！必須先建橋連通對岸。', 'warning');
+                    else if (res.reason === 'already_owned') this.toast('這片範圍全部已是你的領地，請點邊界向外擴張！', 'warning');
+                    else this.toast('必須點擊與自己領地或已完工橋樑相鄰的陸地！', 'warning');
+                    return;
+                }
+
+                const cells = res.cells;
+                const enemyCounts = {};
+                let hasEnemyWall = false;
+                for (const c of cells) {
+                    const o = this.ownerGrid[c];
+                    if (o > 0 && o !== p.slot) {
+                        enemyCounts[o] = (enemyCounts[o] || 0) + 1;
+                        if (this.wallGrid[c] === 1) hasEnemyWall = true;
+                    }
+                }
+                const enemySlots = Object.keys(enemyCounts).map(Number);
+
+                if (enemySlots.length === 0) {
+                    const capturedLms = this.applyCaptureCells(cells, p.slot, false);
+                    this.lastPulse = { wx: gx * CELL_SIZE + 7, wy: gy * CELL_SIZE + 7, color: PLAYER_PALETTE[p.colorIdx].fill, at: performance.now() };
+                    this.toast(`${p.avatar} ${p.name} 宣告了相鄰領地！`, 'success');
+                    this.triggerLandmarkRewardsOrConsume(p, capturedLms, 1);
+                } else {
+                    enemySlots.sort((a, b) => enemyCounts[b] - enemyCounts[a]);
+                    const defPlayer = this.players.find(pl => pl.slot === enemySlots[0]);
+                    this.openDiceModal(p, defPlayer, cells, hasEnemyWall, gx, gy);
+                }
+            }
+
+            placeWallAt(p, gx, gy) {
+                const useFree = p.freeWalls > 0;
+                if (useFree) p.freeWalls--;
+
+                const r = 3;
+                const r2 = r * r + 1;
+                for (let dy = -r; dy <= r; dy++) {
+                    for (let dx = -r; dx <= r; dx++) {
+                        if (dx * dx + dy * dy <= r2) {
+                            const nx = gx + dx, ny = gy + dy;
+                            if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+                                const gi = ny * GRID_W + nx;
+                                if (this.ownerGrid[gi] === p.slot && HK_MAP.mask[gi] === 1) {
+                                    this.wallGrid[gi] = 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                this.lastPulse = { wx: gx * CELL_SIZE + 7, wy: gy * CELL_SIZE + 7, color: '#e2e8f0', at: performance.now() };
+                this.toast(`🧱 ${p.name} 築起了防守圍牆${useFree ? '（使用免費圍牆，0 行動）' : ''}！`, 'info');
+                this.consumeAP(useFree ? 0 : 1);
+            }
+
+            handleBridgeClick(p, gx, gy) {
+                const gi = gy * GRID_W + gx;
+                const proj = this.bridgeProjects.find(bp => {
+                    if (bp.ownerSlot !== p.slot) return false;
+                    return bp.cells.some(c => {
+                        const cx = c % GRID_W, cy = (c - cx) / GRID_W;
+                        return Math.abs(cx - gx) <= 1 && Math.abs(cy - gy) <= 1;
+                    });
+                });
+                if (proj) {
+                    this.advanceBridgeProject(p, proj);
+                    return;
+                }
+
+                if (!this.bridgeStart) {
+                    if (this.ownerGrid[gi] !== p.slot || HK_MAP.mask[gi] !== 1) {
+                        this.toast('請先點擊自己領地上的岸邊作為橋樑起點！', 'warning');
+                        return;
+                    }
+                    let nearSea = false;
+                    for (let dy = -2; dy <= 2 && !nearSea; dy++) {
+                        for (let dx = -2; dx <= 2; dx++) {
+                            const nx = gx + dx, ny = gy + dy;
+                            if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H && HK_MAP.mask[ny * GRID_W + nx] === 0) {
+                                nearSea = true; break;
+                            }
+                        }
+                    }
+                    if (!nearSea) {
+                        this.toast('橋樑起點必須選在自己領地的岸邊！', 'warning');
+                        return;
+                    }
+                    this.bridgeStart = { gx, gy };
+                    this.toast('已選定橋樑起點！請點擊對岸陸地作為終點', 'info');
+                    this.updateHUD();
+                    return;
+                }
+
+                if (HK_MAP.mask[gi] !== 1) {
+                    this.toast('橋樑終點必須落在對岸陸地上！', 'warning');
+                    return;
+                }
+                const line = this.traceGridLine(this.bridgeStart.gx, this.bridgeStart.gy, gx, gy);
+                const seaCells = line.filter(c => HK_MAP.mask[c] === 0);
+                if (seaCells.length === 0) {
+                    this.toast('兩點之間沒有海域，無需建橋！', 'warning');
+                    this.bridgeStart = null;
+                    this.updateHUD();
+                    return;
+                }
+                if (seaCells.length > MAX_BRIDGE_SEA_CELLS) {
+                    this.toast(`橋樑距離過長（上限 ${MAX_BRIDGE_SEA_CELLS} 格海域），請選較近的岸邊！`, 'warning');
+                    this.bridgeStart = null;
+                    this.updateHUD();
+                    return;
+                }
+
+                const totalSteps = Math.max(1, Math.ceil(seaCells.length / BRIDGE_CELLS_PER_ACTION));
+                const midC = seaCells[Math.floor(seaCells.length / 2)];
+                const newProj = {
+                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                    ownerSlot: p.slot,
+                    cells: seaCells,
+                    progress: 0,
+                    totalSteps,
+                    midGx: midC % GRID_W,
+                    midGy: Math.floor(midC / GRID_W),
+                    endGx: gx,
+                    endGy: gy
+                };
+                this.bridgeProjects.push(newProj);
+                this.bridgeStart = null;
+                this.advanceBridgeProject(p, newProj);
+            }
+
+            // 橋樑完工時：自動免費喺對岸建立半徑 3 格橋頭堡（嚴格只佔領無主陸地，絕不免擲骰吞敵地）
+            advanceBridgeProject(p, proj) {
+                const useFree = p.freeBridges > 0;
+                if (useFree) {
+                    p.freeBridges--;
+                    proj.progress = proj.totalSteps;
+                } else {
+                    proj.progress++;
+                }
+
+                this.lastPulse = { wx: proj.midGx * CELL_SIZE + 7, wy: proj.midGy * CELL_SIZE + 7, color: '#38bdf8', at: performance.now() };
+                const apCost = useFree ? 0 : 1;
+
+                if (proj.progress >= proj.totalSteps) {
+                    for (const c of proj.cells) {
+                        this.bridgeGrid[c] = 2;
+                        this.ownerGrid[c] = p.slot;
+                    }
+                    this.bridgeProjects = this.bridgeProjects.filter(b => b.id !== proj.id);
+
+                    // 建立對岸橋頭堡（半徑 3 格，只佔領無主陸地）
+                    let bhLms = [];
+                    let bhCount = 0;
+                    if (typeof proj.endGx === 'number' && typeof proj.endGy === 'number') {
+                        const bhCandidates = this.getConnectedLandCircle(proj.endGx, proj.endGy, BRIDGEHEAD_RADIUS);
+                        const unclaimedBh = bhCandidates.filter(gi => this.ownerGrid[gi] === 0 && HK_MAP.mask[gi] === 1);
+                        bhCount = unclaimedBh.length;
+                        if (bhCount > 0) {
+                            bhLms = this.applyCaptureCells(unclaimedBh, p.slot, false);
+                        }
+                    }
+
+                    const extraMsg = bhCount > 0
+                        ? `，並於對岸建立橋頭堡（+${bhCount} 格無主地）`
+                        : '（對岸已屬他人領地，可下步發動擲骰攻防）';
+                    this.toast(`🌉 ${p.name} 的跨海橋樑完工${useFree ? '（免費，0 行動）' : ''}${extraMsg}！`, 'success');
+                    this.mapDirty = true;
+                    this.triggerLandmarkRewardsOrConsume(p, bhLms, apCost);
+                } else {
+                    for (const c of proj.cells) {
+                        if (this.bridgeGrid[c] === 0) this.bridgeGrid[c] = 1;
+                    }
+                    this.toast(`🚧 橋樑施工進度 ${proj.progress}/${proj.totalSteps}（再花行動點橋身繼續）`, 'info');
+                    this.consumeAP(apCost);
+                }
+            }
+
+            traceGridLine(x0, y0, x1, y1) {
+                const cells = [];
+                let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+                let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+                let err = dx - dy;
+                while (true) {
+                    cells.push(y0 * GRID_W + x0);
+                    if (x0 === x1 && y0 === y1) break;
+                    const e2 = 2 * err;
+                    if (e2 > -dy) { err -= dy; x0 += sx; }
+                    if (e2 < dx) { err += dx; y0 += sy; }
+                }
+                return cells;
+            }
+
+            // ==================== 擲骰系統（2d6 vs 2d6，和局攻方勝，失敗仍獲無主地） ====================
+            openDiceModal(atk, def, cells, hasEnemyWall, gx, gy) {
+                this.pendingDice = { atk, def, cells, hasEnemyWall, gx, gy };
+                document.getElementById('dice-atk-name').textContent = `${atk.avatar} ${atk.name}`;
+                document.getElementById('dice-def-name').textContent = `${def.avatar} ${def.name}`;
+                document.getElementById('dice-atk-row').innerHTML = '';
+                document.getElementById('dice-def-row').innerHTML = '';
+                document.getElementById('dice-atk-sum').textContent = '-';
+                document.getElementById('dice-def-sum').textContent = '-';
+                document.getElementById('dice-result-text').textContent = '';
+
+                const heroChk = document.getElementById('dice-use-hero');
+                const heroSel = document.getElementById('dice-hero-select');
+                const heroWrap = document.getElementById('dice-hero-toggle-wrap');
+                const availHeroes = atk.heroList || [];
+
+                heroChk.checked = false;
+                if (availHeroes.length > 0 && !atk.isBot) {
+                    heroSel.innerHTML = availHeroes.map((h, i) =>
+                        `<option value="${i}">${this.heroTag(h)}</option>`
+                    ).join('');
+                    document.getElementById('dice-hero-label').textContent =
+                        `🦸 派出英雄 (+1 粒進攻骰，現有 ${availHeroes.length} 名，用後陣亡)`;
+                    heroWrap.classList.remove('hidden');
+                } else {
+                    heroWrap.classList.add('hidden');
+                }
+
+                document.getElementById('btn-dice-roll').classList.remove('hidden');
+                document.getElementById('btn-dice-cancel').classList.remove('hidden');
+                document.getElementById('btn-dice-close').classList.add('hidden');
+
+                this.updateDicePreview();
+                document.getElementById('dice-modal').classList.remove('hidden');
+            }
+
+            updateDicePreview() {
+                if (!this.pendingDice) return;
+                const { atk, hasEnemyWall } = this.pendingDice;
+                const useHero = document.getElementById('dice-use-hero').checked && (atk.heroList || []).length > 0;
+                document.getElementById('dice-hero-select-wrap').classList.toggle('hidden', !useHero);
+
+                let heroText = '（基礎 2 粒，和局勝）';
+                if (useHero) {
+                    const hIdx = parseInt(document.getElementById('dice-hero-select').value || '0', 10);
+                    const hero = atk.heroList[hIdx] || atk.heroList[0];
+                    heroText = `（${hero ? hero.n : '英雄'} +1）`;
+                }
+                const atkDice = BASE_ATK_DICE + (useHero ? 1 : 0);
+                const defDice = BASE_DEF_DICE + (hasEnemyWall ? 1 : 0);
+                document.getElementById('dice-atk-info').textContent = `共 ${atkDice} 粒骰${heroText}`;
+                document.getElementById('dice-def-info').textContent =
+                    `共 ${defDice} 粒骰` + (hasEnemyWall ? '（圍牆 +1）' : '（基礎 2 粒）');
+            }
+
+            cancelDiceModal() {
+                this.pendingDice = null;
+                document.getElementById('dice-modal').classList.add('hidden');
+            }
+
+            executeDiceRoll() {
+                if (!this.pendingDice) return;
+                const { atk, cells, hasEnemyWall, gx, gy } = this.pendingDice;
+                const availHeroes = atk.heroList || [];
+                const useHero = document.getElementById('dice-use-hero').checked && availHeroes.length > 0;
+                let deployedHero = null;
+                if (useHero) {
+                    const hIdx = Math.max(0, Math.min(availHeroes.length - 1, parseInt(document.getElementById('dice-hero-select').value || '0', 10)));
+                    deployedHero = availHeroes.splice(hIdx, 1)[0];
+                    if (!Array.isArray(atk.fallenHeroes)) atk.fallenHeroes = [];
+                    atk.fallenHeroes.push(deployedHero);
+                }
+
+                const atkCount = BASE_ATK_DICE + (deployedHero ? 1 : 0);
+                const defCount = BASE_DEF_DICE + (hasEnemyWall ? 1 : 0);
+                const rollDie = () => 1 + Math.floor(Math.random() * 6);
+                const atkRolls = Array.from({ length: atkCount }, rollDie);
+                const defRolls = Array.from({ length: defCount }, rollDie);
+                const atkSum = atkRolls.reduce((a, b) => a + b, 0);
+                const defSum = defRolls.reduce((a, b) => a + b, 0);
+
+                document.getElementById('dice-atk-row').innerHTML = atkRolls.map(v => `<div class="die-box bg-rose-500 text-white">${v}</div>`).join('');
+                document.getElementById('dice-def-row').innerHTML = defRolls.map(v => `<div class="die-box bg-sky-500 text-white">${v}</div>`).join('');
+                document.getElementById('dice-atk-sum').textContent = `總點數：${atkSum}`;
+                document.getElementById('dice-def-sum').textContent = `總點數：${defSum}`;
+
+                const heroNote = deployedHero ? ` · ${this.heroTag(deployedHero)} 出戰後陣亡` : '';
+                const success = atkSum >= defSum; // 2d6 vs 2d6，和局攻方勝
+                const resEl = document.getElementById('dice-result-text');
+
+                if (success) {
+                    const tieTxt = atkSum === defSum ? '（和局，進攻方勝）' : '';
+                    resEl.textContent = `🎉 進攻成功${tieTxt}！成功奪取對方領地（圍牆已消耗，橋樑保留）${heroNote}`;
+                    resEl.className = 'text-xs sm:text-sm font-black text-emerald-300 min-h-[24px] mb-4 leading-relaxed';
+                    this.pendingDice.capturedLms = this.applyCaptureCells(cells, atk.slot, true);
+                    this.lastPulse = { wx: gx * CELL_SIZE + 7, wy: gy * CELL_SIZE + 7, color: PLAYER_PALETTE[atk.colorIdx].fill, at: performance.now() };
+                } else {
+                    // 進攻失敗：無法搶奪有主地，但範圍內的無主地仍歸進攻方所有！
+                    const neutralCells = cells.filter(c => this.ownerGrid[c] === 0);
+                    if (neutralCells.length > 0) {
+                        this.pendingDice.capturedLms = this.applyCaptureCells(neutralCells, atk.slot, false);
+                        this.lastPulse = { wx: gx * CELL_SIZE + 7, wy: gy * CELL_SIZE + 7, color: '#facc15', at: performance.now() };
+                        resEl.textContent = `🛡️ 進攻失敗，未能搶奪敵地；但已獲得範圍內的 ${neutralCells.length} 格無主地${heroNote}`;
+                    } else {
+                        this.pendingDice.capturedLms = [];
+                        resEl.textContent = `🛡️ 進攻失敗！防守方守住陣地${heroNote}`;
+                    }
+                    resEl.className = 'text-xs sm:text-sm font-black text-rose-300 min-h-[24px] mb-4 leading-relaxed';
+                }
+                this.mapDirty = true;
+
+                document.getElementById('dice-hero-toggle-wrap').classList.add('hidden');
+                document.getElementById('btn-dice-roll').classList.add('hidden');
+                document.getElementById('btn-dice-cancel').classList.add('hidden');
+                document.getElementById('btn-dice-close').classList.remove('hidden');
+            }
+
+            closeDiceModalAfterResult() {
+                const info = this.pendingDice;
+                this.pendingDice = null;
+                document.getElementById('dice-modal').classList.add('hidden');
+                if (!info) return;
+                this.triggerLandmarkRewardsOrConsume(info.atk, info.capturedLms || [], 1);
+            }
+
+            applyCaptureCells(cells, newSlot, destroyWalls) {
+                const beforeLmOwners = HK_LANDMARKS.map(lm => this.ownerGrid[lm.gi]);
+                for (const c of cells) {
+                    const prev = this.ownerGrid[c];
+                    if (destroyWalls && prev > 0 && prev !== newSlot && this.wallGrid[c] === 1) {
+                        this.wallGrid[c] = 0;
+                    }
+                    this.ownerGrid[c] = newSlot;
+                }
+                const newlyCapturedLms = [];
+                HK_LANDMARKS.forEach((lm, idx) => {
+                    if (beforeLmOwners[idx] !== newSlot && this.ownerGrid[lm.gi] === newSlot) {
+                        newlyCapturedLms.push(idx);
+                    }
+                });
+                return newlyCapturedLms;
+            }
+
+            triggerLandmarkRewardsOrConsume(player, capturedLms, apCost) {
+                if (capturedLms.length === 0) {
+                    this.consumeAP(apCost);
+                    return;
+                }
+                if (player.isBot) {
+                    for (let i = 0; i < capturedLms.length; i++) this.botPickLandmarkReward(player);
+                    this.consumeAP(apCost);
+                    return;
+                }
+                this.pendingRewardQueue = capturedLms.map(lmIdx => ({ player, lmIdx }));
+                this.pendingRewardAfterCb = () => this.consumeAP(apCost);
+                this.showNextLandmarkReward();
+            }
+
+            showNextLandmarkReward() {
+                if (this.pendingRewardQueue.length === 0) {
+                    document.getElementById('landmark-reward-modal').classList.add('hidden');
+                    const cb = this.pendingRewardAfterCb;
+                    this.pendingRewardAfterCb = null;
+                    if (cb) cb();
+                    return;
+                }
+                const item = this.pendingRewardQueue[0];
+                const lm = HK_LANDMARKS[item.lmIdx];
+                document.getElementById('lm-reward-desc').textContent = `你佔領了「${lm.icon} ${lm.zh}」，免費選擇一項獎勵（0 行動）：`;
+                document.getElementById('lm-reward-queue-hint').textContent =
+                    this.pendingRewardQueue.length > 1 ? `（還有 ${this.pendingRewardQueue.length - 1} 個新佔領地標待領獎）` : '';
+                document.getElementById('landmark-reward-modal').classList.remove('hidden');
+            }
+
+            claimLandmarkReward(type) {
+                if (this.pendingRewardQueue.length === 0) return;
+                const { player } = this.pendingRewardQueue.shift();
+                if (type === 'hero') {
+                    const hero = this.grantHeroToPlayer(player);
+                    this.toast(`🦸 免費獲得英雄：${this.heroTag(hero)}（共 ${player.heroList.length} 名）！`, 'success');
+                } else if (type === 'wall') {
+                    player.freeWalls++;
+                    this.toast(`🧱 獲得免費圍牆 ×1（下次建圍牆 0 行動）！`, 'success');
+                } else if (type === 'bridge') {
+                    player.freeBridges++;
+                    this.toast(`🌉 獲得免費橋樑 ×1（下次建橋 0 行動並即時完工送橋頭堡）！`, 'success');
+                }
+                this.showNextLandmarkReward();
+            }
+
+            botPickLandmarkReward(bot) {
+                if ((bot.heroList || []).length < 2) this.grantHeroToPlayer(bot);
+                else if (Math.random() < 0.5) bot.freeWalls++;
+                else bot.freeBridges++;
+            }
+
+            // ==================== 電腦 AI 引擎 ====================
+            maybeRunBotTurn() {
+                const p = this.getCurrentPlayer();
+                if (!p || !p.isBot || this.gameOver || this.isTransitioningTurn) return;
+                if (this.botTimerId) clearTimeout(this.botTimerId);
+                this.botTimerId = setTimeout(() => {
+                    this.botTimerId = null;
+                    this.runSingleBotAction();
+                }, 650);
+            }
+
+            collectBotFrontier(slot) {
+                const frontier = [];
+                const seen = new Uint8Array(GRID_W * GRID_H);
+                const oGrid = this.ownerGrid;
+                const mask = HK_MAP.mask;
+                const bGrid = this.bridgeGrid;
+
+                for (let y = 0; y < GRID_H; y++) {
+                    const row = y * GRID_W;
+                    for (let x = 0; x < GRID_W; x++) {
+                        const gi = row + x;
+                        if (oGrid[gi] !== slot) continue;
+                        if (mask[gi] !== 1 && bGrid[gi] !== 2) continue;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            const ny = y + dy;
+                            if (ny < 0 || ny >= GRID_H) continue;
+                            const nrow = ny * GRID_W;
+                            for (let dx = -1; dx <= 1; dx++) {
+                                if (dx === 0 && dy === 0) continue;
+                                const nx = x + dx;
+                                if (nx < 0 || nx >= GRID_W) continue;
+                                const ngi = nrow + nx;
+                                if (seen[ngi] || oGrid[ngi] === slot) continue;
+                                if (mask[ngi] === 1 || bGrid[ngi] === 2) {
+                                    seen[ngi] = 1;
+                                    frontier.push(ngi);
+                                }
+                            }
+                        }
+                    }
+                }
+                return frontier;
+            }
+
+            findBotBridgePlan(slot) {
+                const coasts = [];
+                const mask = HK_MAP.mask;
+                const oGrid = this.ownerGrid;
+                for (let y = 1; y < GRID_H - 1; y++) {
+                    const row = y * GRID_W;
+                    for (let x = 1; x < GRID_W - 1; x++) {
+                        const gi = row + x;
+                        if (oGrid[gi] !== slot || mask[gi] !== 1) continue;
+                        if (mask[gi - 1] === 0 || mask[gi + 1] === 0 || mask[gi - GRID_W] === 0 || mask[gi + GRID_W] === 0) {
+                            coasts.push([x, y]);
+                        }
+                    }
+                }
+                if (coasts.length === 0) return null;
+
+                const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+                let best = null;
+                const step = Math.max(1, Math.floor(coasts.length / 25));
+                for (let i = 0; i < coasts.length; i += step) {
+                    const [sx, sy] = coasts[i];
+                    for (const [dx, dy] of dirs) {
+                        let seaCount = 0;
+                        let cx = sx + dx, cy = sy + dy;
+                        while (cx >= 1 && cx < GRID_W - 1 && cy >= 1 && cy < GRID_H - 1 && seaCount <= 28) {
+                            const gi = cy * GRID_W + cx;
+                            if (mask[gi] === 0) {
+                                seaCount++;
+                            } else {
+                                if (seaCount > 0 && oGrid[gi] !== slot) {
+                                    if (!best || seaCount < best.seaCount) {
+                                        best = { sx, sy, ex: cx, ey: cy, seaCount };
+                                    }
+                                }
+                                break;
+                            }
+                            cx += dx; cy += dy;
+                        }
+                    }
+                }
+                return best;
+            }
+
+            runSingleBotAction() {
+                const p = this.getCurrentPlayer();
+                if (!p || !p.isBot || this.gameOver || this.isTransitioningTurn) return;
+                if (this.apLeft <= 0) {
+                    this.endCurrentTurn(false);
+                    return;
+                }
+
+                // 1) 續建施工中橋樑
+                const myProj = this.bridgeProjects.find(bp => bp.ownerSlot === p.slot);
+                if (myProj) {
+                    this.advanceBridgeProject(p, myProj);
+                    if (this.apLeft > 0 && !this.isTransitioningTurn) this.maybeRunBotTurn();
+                    return;
+                }
+
+                // 2) 若有免費圍牆，立即保護未設防地標（0 行動）
+                if (p.freeWalls > 0) {
+                    const myLm = HK_LANDMARKS.find(lm => this.ownerGrid[lm.gi] === p.slot && this.wallGrid[lm.gi] === 0);
+                    if (myLm) {
+                        this.placeWallAt(p, myLm.gx, myLm.gy);
+                        this.maybeRunBotTurn();
+                        return;
+                    }
+                }
+
+                const frontier = this.collectBotFrontier(p.slot);
+
+                // 3) 若困於小離島或有免費橋樑且鄰海，優先跨海建橋拿對岸橋頭堡！
+                if (frontier.length === 0 || (p.freeBridges > 0 && Math.random() < 0.7)) {
+                    const plan = this.findBotBridgePlan(p.slot);
+                    if (plan) {
+                        const line = this.traceGridLine(plan.sx, plan.sy, plan.ex, plan.ey);
+                        const seaCells = line.filter(c => HK_MAP.mask[c] === 0);
+                        if (seaCells.length > 0 && seaCells.length <= MAX_BRIDGE_SEA_CELLS) {
+                            const totalSteps = Math.max(1, Math.ceil(seaCells.length / BRIDGE_CELLS_PER_ACTION));
+                            const midC = seaCells[Math.floor(seaCells.length / 2)];
+                            const proj = {
+                                id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                                ownerSlot: p.slot,
+                                cells: seaCells,
+                                progress: 0,
+                                totalSteps,
+                                midGx: midC % GRID_W,
+                                midGy: Math.floor(midC / GRID_W),
+                                endGx: plan.ex,
+                                endGy: plan.ey
+                            };
+                            this.bridgeProjects.push(proj);
+                            this.advanceBridgeProject(p, proj);
+                            if (this.apLeft > 0 && !this.isTransitioningTurn) this.maybeRunBotTurn();
+                            return;
+                        }
+                    }
+                    if (frontier.length === 0) {
+                        this.endCurrentTurn(false);
+                        return;
+                    }
+                }
+
+                // 4) 適時召喚具名英雄（配合 2d6 平衡，打圍牆前招英雄更划算！）
+                const hasEnemyBorder = frontier.some(gi => this.ownerGrid[gi] > 0 && this.ownerGrid[gi] !== p.slot);
+                if (hasEnemyBorder && (p.heroList || []).length === 0 && this.apLeft >= 2 && Math.random() < 0.35) {
+                    const hero = this.grantHeroToPlayer(p);
+                    this.toast(`🦸 ${p.name} 召喚了 ${this.heroTag(hero)}！`, 'info');
+                    this.consumeAP(1);
+                    if (this.apLeft > 0 && !this.isTransitioningTurn) this.maybeRunBotTurn();
+                    return;
+                }
+                if (hasEnemyBorder && Math.random() < 0.14) {
+                    const myLm = HK_LANDMARKS.find(lm => this.ownerGrid[lm.gi] === p.slot && this.wallGrid[lm.gi] === 0);
+                    if (myLm) {
+                        this.placeWallAt(p, myLm.gx, myLm.gy);
+                        if (this.apLeft > 0 && !this.isTransitioningTurn) this.maybeRunBotTurn();
+                        return;
+                    }
+                }
+
+                // 5) 評估邊界候選點
+                let bestChoice = null;
+                let bestScore = -1e9;
+                const sampleCount = Math.min(24, frontier.length);
+                for (let s = 0; s < sampleCount; s++) {
+                    const fgi = frontier[Math.floor(Math.random() * frontier.length)];
+                    const fx = fgi % GRID_W, fy = (fgi - fx) / GRID_W;
+                    const res = this.getConnectedClaimCells(fx, fy, p.slot);
+                    if (!res.valid) continue;
+
+                    let newNeutral = 0, newEnemy = 0, enemyWall = false, lmHits = 0;
+                    for (const c of res.cells) {
+                        const o = this.ownerGrid[c];
+                        if (o === 0) newNeutral++;
+                        else if (o !== p.slot) {
+                            newEnemy++;
+                            if (this.wallGrid[c] === 1) enemyWall = true;
+                        }
+                    }
+                    for (let k = 0; k < HK_LANDMARKS.length; k++) {
+                        const lm = HK_LANDMARKS[k];
+                        if (this.ownerGrid[lm.gi] !== p.slot && res.cells.includes(lm.gi)) lmHits++;
+                    }
+                    let nearestLmDist = 999;
+                    for (let k = 0; k < HK_LANDMARKS.length; k++) {
+                        const lm = HK_LANDMARKS[k];
+                        if (this.ownerGrid[lm.gi] !== p.slot) {
+                            const d = Math.hypot(lm.gx - fx, lm.gy - fy);
+                            if (d < nearestLmDist) nearestLmDist = d;
+                        }
+                    }
+
+                    let score = newNeutral * 2.2 + newEnemy * 1.4 + lmHits * 120 - nearestLmDist * 0.9;
+                    if (enemyWall && (p.heroList || []).length === 0) score -= 75;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestChoice = { gx: fx, gy: fy, cells: res.cells, newEnemy, enemyWall };
+                    }
+                }
+
+                if (!bestChoice) {
+                    this.endCurrentTurn(false);
+                    return;
+                }
+
+                if (bestChoice.newEnemy === 0) {
+                    const lms = this.applyCaptureCells(bestChoice.cells, p.slot, false);
+                    this.lastPulse = { wx: bestChoice.gx * CELL_SIZE + 7, wy: bestChoice.gy * CELL_SIZE + 7, color: PLAYER_PALETTE[p.colorIdx].fill, at: performance.now() };
+                    if (lms.length > 0) {
+                        for (let i = 0; i < lms.length; i++) this.botPickLandmarkReward(p);
+                        this.toast(`🏛 ${p.avatar} ${p.name} 佔領了「${HK_LANDMARKS[lms[0]].zh}」！`, 'warning');
+                    }
+                    this.consumeAP(1);
+                } else {
+                    const useHero = (p.heroList || []).length > 0 && (bestChoice.enemyWall || Math.random() < 0.65);
+                    let deployedHero = null;
+                    if (useHero) {
+                        deployedHero = p.heroList.shift();
+                        if (!Array.isArray(p.fallenHeroes)) p.fallenHeroes = [];
+                        p.fallenHeroes.push(deployedHero);
+                    }
+                    const atkCount = BASE_ATK_DICE + (deployedHero ? 1 : 0);
+                    const defCount = BASE_DEF_DICE + (bestChoice.enemyWall ? 1 : 0);
+                    const roll = (cnt) => Array.from({ length: cnt }, () => 1 + Math.floor(Math.random() * 6)).reduce((a, b) => a + b, 0);
+                    const atkSum = roll(atkCount), defSum = roll(defCount);
+                    const heroMsg = deployedHero ? `（派出 ${deployedHero.n}）` : '';
+                    this.lastPulse = { wx: bestChoice.gx * CELL_SIZE + 7, wy: bestChoice.gy * CELL_SIZE + 7, color: PLAYER_PALETTE[p.colorIdx].fill, at: performance.now() };
+
+                    if (atkSum >= defSum) {
+                        const lms = this.applyCaptureCells(bestChoice.cells, p.slot, true);
+                        for (let i = 0; i < lms.length; i++) this.botPickLandmarkReward(p);
+                        this.toast(`⚔️ ${p.avatar} ${p.name}${heroMsg} 擲骰 ${atkSum} vs ${defSum} 攻佔成功！`, 'warning');
+                    } else {
+                        // 失敗仍獲得範圍內的無主地！
+                        const neutralCells = bestChoice.cells.filter(c => this.ownerGrid[c] === 0);
+                        if (neutralCells.length > 0) {
+                            const lms = this.applyCaptureCells(neutralCells, p.slot, false);
+                            for (let i = 0; i < lms.length; i++) this.botPickLandmarkReward(p);
+                            this.toast(`🛡️ ${p.avatar} ${p.name}${heroMsg} 進攻失敗 (${atkSum} vs ${defSum})，獲得 ${neutralCells.length} 格無主地`, 'info');
+                        } else {
+                            this.toast(`🛡️ ${p.avatar} ${p.name}${heroMsg} 擲骰 ${atkSum} vs ${defSum} 進攻失敗`, 'info');
+                        }
+                    }
+                    this.consumeAP(1);
+                }
+
+                if (this.apLeft > 0 && !this.isTransitioningTurn) this.maybeRunBotTurn();
+            }
+
+            // ==================== 鏡頭與地圖事件 ====================
+            toggleDistricts() {
+                this.showDistricts = !this.showDistricts;
+                document.getElementById('btn-toggle-dist').textContent = this.showDistricts ? '🗺️ 18區:開' : '🗺️ 18區:關';
+                this.mapDirty = true;
+            }
+
+            getFitZoom() {
+                const cw = window.innerWidth || 800, ch = window.innerHeight || 600;
+                return Math.min((cw - 24) / WORLD_W, (ch - 24) / WORLD_H);
+            }
+
+            resetCamera() {
+                this.zoom = null;
+                this.camX = WORLD_W / 2;
+                this.camY = WORLD_H / 2;
+                const el = document.getElementById('hud-zoom-text');
+                if (el) el.textContent = '全圖';
+            }
+
+            zoomBy(factor) {
+                const fit = this.getFitZoom();
+                const cur = this.zoom === null ? fit : this.zoom;
+                const next = cur * factor;
+                this.zoom = next <= fit * 1.02 ? null : Math.min(2.6, next);
+                const el = document.getElementById('hud-zoom-text');
+                if (el) el.textContent = this.zoom === null ? '全圖' : `${Math.round((this.zoom / fit) * 100)}%`;
+            }
+
+            screenToGrid(clientX, clientY) {
+                const canvas = document.getElementById('game-canvas');
+                const rect = canvas.getBoundingClientRect();
+                const z = this.zoom === null ? this.getFitZoom() : this.zoom;
+                const wx = this.camX + (clientX - rect.left - rect.width / 2) / z;
+                const wy = this.camY + (clientY - rect.top - rect.height / 2) / z;
+                return { gx: Math.floor(wx / CELL_SIZE), gy: Math.floor(wy / CELL_SIZE) };
+            }
+
+            bindCanvasEvents() {
+                const canvas = document.getElementById('game-canvas');
+                canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    this.zoomBy(e.deltaY < 0 ? 1.15 : (1 / 1.15));
+                }, { passive: false });
+
+                canvas.addEventListener('pointerdown', (e) => {
+                    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                    if (this.pointers.size === 1) {
+                        this.downPos = { x: e.clientX, y: e.clientY };
+                        this.panLast = { x: e.clientX, y: e.clientY };
+                        this.dragMoved = false;
+                        this.pinchDist = null;
+                    } else if (this.pointers.size === 2) {
+                        const pts = Array.from(this.pointers.values());
+                        this.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                        this.panLast = null;
+                        this.dragMoved = true;
+                    }
+                });
+
+                canvas.addEventListener('pointermove', (e) => {
+                    if (e.pointerType === 'mouse' && this.pointers.size === 0) {
+                        const g = this.screenToGrid(e.clientX, e.clientY);
+                        if (g.gx >= 0 && g.gx < GRID_W && g.gy >= 0 && g.gy < GRID_H) this.hoverCell = g;
+                        else this.hoverCell = null;
+                    }
+                    if (!this.pointers.has(e.pointerId)) return;
+                    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                    if (this.pointers.size === 2) {
+                        const pts = Array.from(this.pointers.values());
+                        const nd = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                        if (this.pinchDist && this.pinchDist > 10) this.zoomBy(nd / this.pinchDist);
+                        this.pinchDist = nd;
+                    } else if (this.pointers.size === 1 && this.panLast) {
+                        const dx = e.clientX - this.panLast.x, dy = e.clientY - this.panLast.y;
+                        if (this.downPos && Math.hypot(e.clientX - this.downPos.x, e.clientY - this.downPos.y) > 8) {
+                            this.dragMoved = true;
+                        }
+                        const z = this.zoom === null ? this.getFitZoom() : this.zoom;
+                        this.camX = Math.max(0, Math.min(WORLD_W, this.camX - dx / z));
+                        this.camY = Math.max(0, Math.min(WORLD_H, this.camY - dy / z));
+                        this.panLast = { x: e.clientX, y: e.clientY };
+                    }
+                });
+
+                canvas.addEventListener('pointerleave', () => { this.hoverCell = null; });
+
+                const endPtr = (e) => {
+                    const wasClick = this.pointers.size === 1 && !this.dragMoved;
+                    this.pointers.delete(e.pointerId);
+                    this.panLast = null;
+                    this.pinchDist = null;
+                    if (wasClick) {
+                        const g = this.screenToGrid(e.clientX, e.clientY);
+                        this.handleMapClick(g.gx, g.gy);
+                    }
+                };
+                canvas.addEventListener('pointerup', endPtr);
+                canvas.addEventListener('pointercancel', endPtr);
+            }
+
+            // ==================== 8-BIT 地圖高速繪製 ====================
+            rebuildOffscreenMap() {
+                const buf = this.offBuf32;
+                const mask = HK_MAP.mask;
+                const terrain = HK_MAP.terrain;
+                const dGrid = HK_MAP.districtGrid;
+                const oGrid = this.ownerGrid;
+                const wGrid = this.wallGrid;
+                const bGrid = this.bridgeGrid;
+                const isLand = (x, y) => x >= 0 && x < GRID_W && y >= 0 && y < GRID_H && mask[y * GRID_W + x] === 1;
+
+                const cDeepSea  = packRGBA(12, 39, 77);
+                const cMidSea   = packRGBA(19, 73, 120);
+                const cShalSea  = packRGBA(29, 111, 165);
+                const cSand1    = packRGBA(229, 212, 161);
+                const cSand2    = packRGBA(216, 195, 138);
+                const cHill1    = packRGBA(77, 140, 56);
+                const cHill2    = packRGBA(63, 122, 45);
+                const cPlain1   = packRGBA(152, 207, 110);
+                const cPlain2   = packRGBA(139, 195, 96);
+                const cCoast    = packRGBA(9, 17, 31);
+                const cWallHi   = packRGBA(248, 250, 252);
+                const cWallLo   = packRGBA(71, 85, 105);
+                const cDistLine = packRGBA(127, 29, 29);
+                const cHkLine   = packRGBA(220, 38, 38);
+                const cBuild1   = packRGBA(251, 191, 36);
+                const cBuild2   = packRGBA(30, 41, 59);
+                const cBrEdge   = packRGBA(248, 250, 252);
+
+                const palC = PALETTE_RGB.map(rgb => ({
+                    norm: packRGBA(rgb[0], rgb[1], rgb[2]),
+                    hi: packRGBA(...blendRGB(rgb, [255, 255, 255], 0.14)),
+                    hill: packRGBA(...blendRGB(rgb, [0, 0, 0], 0.14)),
+                    bridge: packRGBA(...blendRGB(rgb, [255, 255, 255], 0.30))
+                }));
+
+                for (let y = 0; y < GRID_H; y++) {
+                    const row = y * GRID_W;
+                    const by = y * OFF_SCALE;
+                    const r0 = by * OFF_W, r1 = (by + 1) * OFF_W, r2 = (by + 2) * OFF_W;
+                    for (let x = 0; x < GRID_W; x++) {
+                        const gi = row + x, bx = x * OFF_SCALE;
+                        const land = mask[gi] === 1;
+                        const own = oGrid[gi];
+                        const br = bGrid[gi];
+                        const odd = (x + y) & 1;
+
+                        let c = cDeepSea;
+                        if (br === 1) {
+                            c = odd ? cBuild1 : cBuild2;
+                        } else if (br === 2) {
+                            c = own > 0 ? palC[(own - 1) % palC.length].bridge : cWallHi;
+                        } else if (land) {
+                            if (own > 0) {
+                                const pc = palC[(own - 1) % palC.length];
+                                c = terrain[gi] === 2 ? pc.hill : (odd ? pc.norm : pc.hi);
+                            } else {
+                                const nearSea = !isLand(x - 1, y) || !isLand(x + 1, y) || !isLand(x, y - 1) || !isLand(x, y + 1);
+                                c = nearSea ? (odd ? cSand1 : cSand2) : (terrain[gi] === 2 ? (odd ? cHill1 : cHill2) : (odd ? cPlain1 : cPlain2));
+                            }
+                        } else {
+                            const adj1 = isLand(x - 1, y) || isLand(x + 1, y) || isLand(x, y - 1) || isLand(x, y + 1);
+                            c = adj1 ? cShalSea : cMidSea;
+                        }
+
+                        buf[r0 + bx] = c; buf[r0 + bx + 1] = c; buf[r0 + bx + 2] = c;
+                        buf[r1 + bx] = c; buf[r1 + bx + 1] = c; buf[r1 + bx + 2] = c;
+                        buf[r2 + bx] = c; buf[r2 + bx + 1] = c; buf[r2 + bx + 2] = c;
+
+                        if (br === 2) {
+                            buf[r0 + bx] = cBrEdge;
+                            buf[r2 + bx + 2] = cBrEdge;
+                        }
+
+                        if (wGrid[gi] === 1) {
+                            buf[r0 + bx] = cWallHi;
+                            buf[r1 + bx + 1] = odd ? cWallHi : cWallLo;
+                            buf[r2 + bx + 2] = cWallLo;
+                        }
+
+                        if (land) {
+                            if (!isLand(x, y - 1)) { buf[r0 + bx] = cCoast; buf[r0 + bx + 1] = cCoast; buf[r0 + bx + 2] = cCoast; }
+                            if (!isLand(x, y + 1)) { buf[r2 + bx] = cCoast; buf[r2 + bx + 1] = cCoast; buf[r2 + bx + 2] = cCoast; }
+                            if (!isLand(x - 1, y)) { buf[r0 + bx] = cCoast; buf[r1 + bx] = cCoast; buf[r2 + bx] = cCoast; }
+                            if (!isLand(x + 1, y)) { buf[r0 + bx + 2] = cCoast; buf[r1 + bx + 2] = cCoast; buf[r2 + bx + 2] = cCoast; }
+                            if (this.showDistricts) {
+                                const d = dGrid[gi];
+                                if (x + 1 < GRID_W && mask[gi + 1] === 1 && dGrid[gi + 1] !== d) {
+                                    const lc = (d === 0 || dGrid[gi + 1] === 0) ? cHkLine : cDistLine;
+                                    buf[r0 + bx + 2] = lc; buf[r1 + bx + 2] = lc; buf[r2 + bx + 2] = lc;
+                                }
+                                if (y + 1 < GRID_H && mask[gi + GRID_W] === 1 && dGrid[gi + GRID_W] !== d) {
+                                    const lc = (d === 0 || dGrid[gi + GRID_W] === 0) ? cHkLine : cDistLine;
+                                    buf[r2 + bx] = lc; buf[r2 + bx + 1] = lc; buf[r2 + bx + 2] = lc;
+                                }
+                            }
+                        }
+                    }
+                }
+                this.offCtx.putImageData(this.offImg, 0, 0);
+                this.mapDirty = false;
+            }
+
+            renderFrame() {
+                const canvas = document.getElementById('game-canvas');
+                if (!canvas || document.getElementById('view-game').classList.contains('hidden')) return;
+                const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+                const cw = window.innerWidth, ch = window.innerHeight;
+                if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+                    canvas.width = Math.round(cw * dpr);
+                    canvas.height = Math.round(ch * dpr);
+                }
+                if (this.mapDirty) this.rebuildOffscreenMap();
+
+                const ctx = canvas.getContext('2d');
+                ctx.save();
+                ctx.scale(dpr, dpr);
+                ctx.imageSmoothingEnabled = false;
+                ctx.fillStyle = '#07172b';
+                ctx.fillRect(0, 0, cw, ch);
+
+                const z = this.zoom === null ? this.getFitZoom() : this.zoom;
+                ctx.translate(cw / 2, ch / 2);
+                ctx.scale(z, z);
+                ctx.translate(-this.camX, -this.camY);
+
+                ctx.drawImage(this.offCanvas, 0, 0, WORLD_W, WORLD_H);
+
+                // 滑鼠懸停即時預覽
+                const curP = this.getCurrentPlayer();
+                if (curP && !curP.isBot && !this.isTransitioningTurn && !this.pendingDice && this.hoverCell) {
+                    const { gx, gy } = this.hoverCell;
+                    if (this.selectedAction === 'claim' && this.apLeft > 0) {
+                        const res = this.getConnectedClaimCells(gx, gy, curP.slot);
+                        if (res.valid) {
+                            for (const c of res.cells) {
+                                const cx = c % GRID_W, cy = (c - cx) / GRID_W;
+                                const o = this.ownerGrid[c];
+                                if (o > 0 && o !== curP.slot) ctx.fillStyle = 'rgba(244, 63, 94, 0.42)';
+                                else if (o === 0) ctx.fillStyle = 'rgba(250, 204, 21, 0.36)';
+                                else ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+                                ctx.fillRect(cx * CELL_SIZE, cy * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                            }
+                        }
+                    } else if (this.selectedAction === 'wall' && this.ownerGrid[gy * GRID_W + gx] === curP.slot && HK_MAP.mask[gy * GRID_W + gx] === 1) {
+                        ctx.beginPath();
+                        ctx.arc(gx * CELL_SIZE + 7, gy * CELL_SIZE + 7, 3.2 * CELL_SIZE, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(226, 232, 240, 0.25)';
+                        ctx.fill();
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 2.5;
+                        ctx.stroke();
+                    } else if (this.selectedAction === 'bridge' && this.bridgeStart) {
+                        const line = this.traceGridLine(this.bridgeStart.gx, this.bridgeStart.gy, gx, gy);
+                        const seaCells = line.filter(c => HK_MAP.mask[c] === 0);
+                        const ok = HK_MAP.mask[gy * GRID_W + gx] === 1 && seaCells.length > 0 && seaCells.length <= MAX_BRIDGE_SEA_CELLS;
+                        ctx.strokeStyle = ok ? '#38bdf8' : '#f43f5e';
+                        ctx.lineWidth = 5;
+                        ctx.setLineDash([8, 6]);
+                        ctx.beginPath();
+                        ctx.moveTo(this.bridgeStart.gx * CELL_SIZE + 7, this.bridgeStart.gy * CELL_SIZE + 7);
+                        ctx.lineTo(gx * CELL_SIZE + 7, gy * CELL_SIZE + 7);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        if (ok) {
+                            // 預覽對岸橋頭堡（只限無主陸地）
+                            const bhPreview = this.getConnectedLandCircle(gx, gy, BRIDGEHEAD_RADIUS)
+                                .filter(gi => this.ownerGrid[gi] === 0 && HK_MAP.mask[gi] === 1);
+                            ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+                            for (const c of bhPreview) {
+                                const cx = c % GRID_W, cy = (c - cx) / GRID_W;
+                                ctx.fillRect(cx * CELL_SIZE, cy * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                            }
+
+                            const steps = Math.max(1, Math.ceil(seaCells.length / BRIDGE_CELLS_PER_ACTION));
+                            const mx = ((this.bridgeStart.gx + gx) / 2) * CELL_SIZE + 7;
+                            const my = ((this.bridgeStart.gy + gy) / 2) * CELL_SIZE - 12;
+                            ctx.font = '900 13px "Noto Sans TC", sans-serif';
+                            ctx.textAlign = 'center';
+                            ctx.strokeStyle = '#0f172a';
+                            ctx.lineWidth = 4;
+                            const label = curP.freeBridges > 0
+                                ? `免費完工 + 橋頭堡(${bhPreview.length}格)`
+                                : `需 ${steps} 行動 · 橋頭堡(+${bhPreview.length}格)`;
+                            ctx.strokeText(label, mx, my);
+                            ctx.fillStyle = '#fef08a';
+                            ctx.fillText(label, mx, my);
+                        }
+                    }
+                }
+
+                // 18 區名稱（若隱若現）
+                if (this.showDistricts) {
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    for (const d of HK_18_DISTRICTS) {
+                        const lx = d.lx * CELL_SIZE + CELL_SIZE / 2;
+                        const ly = d.ly * CELL_SIZE + CELL_SIZE / 2;
+                        ctx.font = d.small ? '900 14px "Noto Sans TC", sans-serif' : '900 22px "Noto Sans TC", sans-serif';
+                        ctx.lineWidth = d.small ? 2 : 3;
+                        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+                        ctx.strokeText(d.zh, lx, ly);
+                        ctx.fillStyle = 'rgba(15,23,42,0.36)';
+                        ctx.fillText(d.zh, lx, ly);
+                    }
+                }
+
+                // 32 個地標圖示＋黑字名字
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                for (const lm of HK_LANDMARKS) {
+                    const o = this.ownerGrid[lm.gi];
+                    const r = lm.remote ? 14 : 12;
+                    ctx.beginPath();
+                    ctx.arc(lm.wx, lm.wy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = o > 0 ? PLAYER_PALETTE[o - 1].fill : 'rgba(15,23,42,0.6)';
+                    ctx.fill();
+                    ctx.lineWidth = lm.remote ? 2.6 : 1.8;
+                    ctx.strokeStyle = o > 0 ? '#fde047' : 'rgba(254,240,138,0.8)';
+                    ctx.stroke();
+                    ctx.font = '15px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+                    ctx.fillText(lm.icon, lm.wx, lm.wy + 1);
+                    ctx.font = '900 11px "Noto Sans TC", sans-serif';
+                    ctx.lineWidth = 2.8;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                    ctx.strokeText(lm.zh, lm.wx, lm.wy + r + 9);
+                    ctx.fillStyle = '#000000';
+                    ctx.fillText(lm.zh, lm.wx, lm.wy + r + 9);
+                }
+
+                // 施工中橋樑進度標籤
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                for (const bp of this.bridgeProjects) {
+                    const bx = bp.midGx * CELL_SIZE + 7;
+                    const by = bp.midGy * CELL_SIZE + 7;
+                    ctx.font = '900 12px "Inter", sans-serif';
+                    ctx.fillStyle = 'rgba(15,23,42,0.85)';
+                    ctx.fillRect(bx - 22, by - 10, 44, 20);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(bx - 22, by - 10, 44, 20);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillText(`${bp.progress}/${bp.totalSteps}`, bx, by + 0.5);
+                }
+
+                // 橋樑起點標記
+                if (this.bridgeStart) {
+                    ctx.beginPath();
+                    ctx.arc(this.bridgeStart.gx * CELL_SIZE + 7, this.bridgeStart.gy * CELL_SIZE + 7, 16, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 3.5;
+                    ctx.stroke();
+                }
+
+                // 行動完成脈衝光圈
+                if (this.lastPulse) {
+                    const age = (performance.now() - this.lastPulse.at) / 700;
+                    if (age < 1) {
+                        ctx.beginPath();
+                        ctx.arc(this.lastPulse.wx, this.lastPulse.wy, 16 + age * 42, 0, Math.PI * 2);
+                        ctx.strokeStyle = this.lastPulse.color;
+                        ctx.globalAlpha = 1 - age;
+                        ctx.lineWidth = 4;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    } else {
+                        this.lastPulse = null;
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            startRenderLoop() {
+                const tick = () => {
+                    this.renderFrame();
+                    requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            }
+        }
+
+        window.app = new HKTurnStrategyApp();
+    </script>
+</body>
+</html>
