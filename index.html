@@ -7,12 +7,12 @@
   <style>
     :root {
       --bg: #0c0c0e;
-      --surface: #16161a;
-      --surface-active: #202026;
+      --surface: #151519;
+      --surface-active: #1e1e24;
       --border: #26262e;
       --text-primary: #f4f4f6;
       --text-secondary: #8e8e98;
-      --accent: #ffffff;
+      --gap: 10px;
     }
 
     * {
@@ -30,26 +30,31 @@
       min-height: 100dvh;
       display: flex;
       justify-content: center;
-      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
     }
 
     .container {
       width: 100%;
-      max-width: 480px;
+      /* 直向時限制寬度，令 3x5 正方形格仔盡量一頁睇晒 */
+      max-width: min(100%, 480px, calc((100dvh - 88px) * 3 / 5));
       display: flex;
       flex-direction: column;
-      padding: 20px 0 32px;
     }
 
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 4px 4px 20px;
+      padding: 4px 2px 14px;
+      flex-shrink: 0;
     }
 
     .brand {
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       font-weight: 600;
       letter-spacing: -0.02em;
       color: var(--text-primary);
@@ -60,8 +65,8 @@
       color: var(--text-secondary);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.8rem;
+      padding: 5px 11px;
+      font-size: 0.78rem;
       font-weight: 500;
       letter-spacing: 0.04em;
       cursor: pointer;
@@ -78,66 +83,109 @@
       font-weight: 600;
     }
 
-    .game-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    /* 預設直向：橫 3 直 5 */
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gap);
+      width: 100%;
     }
 
     .game-card {
+      position: relative;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      height: 16.66vh;
-      height: calc(100dvh / 6);
-      min-height: 88px;
-      padding: 0 24px;
-      background-color: var(--surface);
-      border: 1px solid var(--border);
+      justify-content: center;
+      text-align: center;
+      aspect-ratio: 1 / 1;
+      padding: 22px 10px 12px;
       border-radius: 16px;
       text-decoration: none;
       color: var(--text-primary);
-      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      background: linear-gradient(
+        145deg,
+        rgba(var(--accent-rgb, 255, 255, 255), 0.09) 0%,
+        var(--surface) 62%
+      );
+      border: 1.5px solid rgba(var(--accent-rgb, 255, 255, 255), 0.34);
+      box-shadow: inset 0 1px 0 rgba(var(--accent-rgb, 255, 255, 255), 0.12);
+      transition:
+        transform 0.12s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        background-color 0.18s ease;
+      overflow: hidden;
     }
 
     .game-card:hover {
-      border-color: #3a3a46;
+      border-color: rgba(var(--accent-rgb, 255, 255, 255), 0.72);
+      box-shadow:
+        0 0 16px rgba(var(--accent-rgb, 255, 255, 255), 0.16),
+        inset 0 1px 0 rgba(var(--accent-rgb, 255, 255, 255), 0.2);
     }
 
     .game-card:active {
-      transform: scale(0.985);
-      background-color: var(--surface-active);
-    }
-
-    .game-info {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      transform: scale(0.96);
+      border-color: rgba(var(--accent-rgb, 255, 255, 255), 0.9);
+      background: linear-gradient(
+        145deg,
+        rgba(var(--accent-rgb, 255, 255, 255), 0.18) 0%,
+        var(--surface-active) 70%
+      );
     }
 
     .game-index {
-      font-size: 0.72rem;
-      font-weight: 500;
-      color: var(--text-secondary);
-      letter-spacing: 0.08em;
+      position: absolute;
+      top: 9px;
+      left: 11px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: rgba(var(--accent-rgb, 255, 255, 255), 0.82);
     }
 
     .game-title {
-      font-size: 1.35rem;
+      font-size: clamp(0.84rem, 3.4vw, 1.05rem);
       font-weight: 600;
+      line-height: 1.28;
       letter-spacing: 0.01em;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
 
-    .game-arrow {
-      color: var(--text-secondary);
-      font-size: 1.2rem;
-      transition: transform 0.15s ease, color 0.15s ease;
-    }
+    /* 橫向螢幕：橫 5 直 3 */
+    @media (orientation: landscape) {
+      .container {
+        max-width: min(100%, 860px, calc((100dvh - 72px) * 5 / 3));
+      }
 
-    .game-card:hover .game-arrow,
-    .game-card:active .game-arrow {
-      color: var(--accent);
-      transform: translateX(3px);
+      header {
+        padding: 2px 2px 10px;
+      }
+
+      .brand {
+        font-size: 1.05rem;
+      }
+
+      .game-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+
+      .game-card {
+        border-radius: 14px;
+        padding: 18px 8px 10px;
+      }
+
+      .game-index {
+        top: 7px;
+        left: 9px;
+        font-size: 0.64rem;
+      }
+
+      .game-title {
+        font-size: clamp(0.76rem, 2.5vh, 0.98rem);
+      }
     }
   </style>
 </head>
@@ -150,11 +198,27 @@
       </button>
     </header>
 
-    <main id="gameList" class="game-list" aria-label="Party Games"></main>
+    <main id="gameList" class="game-grid" aria-label="Party Games"></main>
   </div>
 
   <script>
-    // 日後新增遊戲只需在此陣列加入新項目
+    // 框架主題色盤（RGB），日後新增遊戲會自動循環配對
+    const FRAME_PALETTE = [
+      "96, 165, 250",  // 柔藍
+      "244, 114, 182", // 粉紅
+      "52, 211, 153",  // 翠綠
+      "251, 191, 36",  // 琥珀
+      "167, 139, 250", // 淡紫
+      "56, 189, 248",  // 天藍
+      "251, 113, 133", // 珊瑚紅
+      "45, 212, 191",  // 青綠
+      "251, 146, 60",  // 暖橙
+      "129, 140, 248", // 靛藍
+      "163, 230, 53",  // 青檸
+      "232, 121, 249"  // 紫紅
+    ];
+
+    // 日後新增遊戲只需在此陣列加入新項目（可選加 accent: "r, g, b" 自訂框色）
     const GAMES = [
       {
         href: "dng.html",
@@ -220,13 +284,11 @@
 
       gameListEl.innerHTML = GAMES.map((game, i) => {
         const num = String(i + 1).padStart(2, "0");
+        const accent = game.accent || FRAME_PALETTE[i % FRAME_PALETTE.length];
         return `
-          <a class="game-card" href="${game.href}">
-            <div class="game-info">
-              <span class="game-index">${num}</span>
-              <span class="game-title">${game.title[currentLang]}</span>
-            </div>
-            <span class="game-arrow" aria-hidden="true">→</span>
+          <a class="game-card" href="${game.href}" style="--accent-rgb: ${accent};">
+            <span class="game-index">${num}</span>
+            <span class="game-title">${game.title[currentLang]}</span>
           </a>
         `;
       }).join("");
