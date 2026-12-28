@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script type='text/javascript' nonce='F6My75kYdE6AErqPyjwTeQ==' src='https://contribution.usercontent.google.com/SQLUbJe5Ys3nI-zu2A_sQXHGUEVNLQ6zLoVZJ4i2wDr3RLxqk9Q3VOsBBwV7BbgiYdqDB-bKSxTTfndgobOTRy2HjRMnP4H5TS7XzPqpzxiYJVMj4U1i2hhuZFw-s5R_kMsZdNeswHxPiU0XaOL-Jkv6X2xr2YhtfdXUkt0m9W6oPpLvMrkv2Kvi6e44wrHxGDnlw0tptJMhmgM-tqmbkjTevLUhmk2EJcJZWGQ0PeORdpie9FdL5YmFa45ZIxzdwpU1UPwva60PVwA0-aUOet8zWxkt_SY6t9W1l1-IXbzqSSglKgwl3GijjODVxpkYnkreUGzmmKpvQWKuB6wSa4a18HdsxV2MoGG8-zY-ALOKx3jmYc2ywgUU_KDX2lR-8nPHaBuXRv0vdDPQMLz9q9IU7doIMCkMBlnNAY4BRSP_RD7heT0w2rk62hYAZq-7ThexQwVbSqc6zUKG3t1USiXHcPF6lHiE5fbOuGgF75efLkoOte9vLxMsq3QwSiwICrfXwzDUvYuVunDOU0tz1KwHqjbjr3rP3mw8pR54BPFdjG0zCE-WprAXPThxMB-WLF18mamTUQuuPU8JFK48-cQQK0twNDzUS7KwPZ_NAfJ8GpmlZ_5VvnXMclzF5PxXExcHzlvbu7Og0wX6Uqyujz6-MB1m8oJRZNxIos_2S3ioRQZJmFm2iywSj_Exw2hg57Zk5SqHutx75cij72ErtXsKZec-iGmLtDjr2kfidg'></script>
+<head><script type='text/javascript' nonce='cO2U9PYfepoabranX5TfVQ==' src='https://contribution.usercontent.google.com/EUuJWvzEbYGYIK0NCZX0QB-4foPHBAuuvKBoeoKiORqB-N3mrDKp8bEIIYrWVqz9oYu1bR-VVw1e2yLL1jpN71ht5A7XAdHEaA9bm9RXmOL769kH_ZvruRo1gEJE5zKgijXQQ7--PdWcEzCJA4q5N9Eh30Xyjv9uEQpybj-Ka6ma-ZDpNZALQIVawPMVa6SugPloULWYQCMtlvEa1jmeIt2nNFmpH-qDyl1JdDEj-g96enE8EBUBdqFIrl2FrRv3cjjtY2hwowywPXKs3pSOVprtWLN6AicQIm3ce5CrAVsYxV6dzAyBsGs4u4syye_fyQl-R7EqBqU_IOpNhhAigF5cHzXGbC3Z_eLGPhbx4KgqyJ6XdvwZ-WU9n-xy5q699WfdqU5XAQmifnwcp8Y7hnOrQ0I_j1EqY_4OT4VOM8kq3U9DM_VTcDpkztGZihsbehE5UdeGbllaiBfQ0msW0KAEJJq52u09c3vp4WUymUy0XMTSiGxdGI291lUV42Ao4kqK71nbV11nSSEU3WsZWgVOjncZ6t8y8UM3ucQy0zShVL9vNyU9PFgU_pZWFB06A5m-qdgn8moWin6f-fnvar1sV4NQo893RGlu949gCbafwNZq5FKuDFfxgr3QZy5QbMrMWlg5omC-RMmVClj8vNyiZltZtEQmcG1XqCjmKLgh9RmpmcXV5jxxNkBgHyt6w218VxPnb2PyTZBKJf_8v6Zmre_pT3dN8HQMMm83tQ'></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>香港回合制爭霸戰 v5 - HK Strategy</title>
+    <title>香港回合制爭霸戰 v6 - HK Strategy</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -98,7 +98,7 @@
             <div id="dice-hero-toggle-wrap" class="hidden mb-4 p-3 rounded-2xl bg-amber-500/15 border border-amber-400/50 space-y-2 text-left">
                 <label class="flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer select-none">
                     <input type="checkbox" id="dice-use-hero" class="w-4 h-4 accent-amber-400" onchange="app.updateDicePreview()">
-                    <span id="dice-hero-label">🦸 派出英雄 (+1 粒進攻骰，用後陣亡)</span>
+                    <span id="dice-hero-label">🦸 派出英雄 (+1 粒進攻骰，戰後依點數差距判定生還)</span>
                 </label>
                 <div id="dice-hero-select-wrap" class="hidden flex items-center gap-2">
                     <span class="text-[11px] text-amber-100/90 shrink-0">出戰英雄：</span>
@@ -210,7 +210,7 @@
                 <!-- 規則速覽 -->
                 <div class="p-3 rounded-2xl bg-white/5 border border-white/10 text-[11px] text-sky-200/95 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     <div>🎲 <strong>攻防骰制</strong>：2d6 vs 2d6（和局攻方勝），失敗仍可獲範圍內無主地</div>
-                    <div>🦸 <strong>300 名香港英雄</strong>：花 1 行動隨機召喚（攻 +1 骰後陣亡）</div>
+                    <div>🦸 <strong>300 名香港英雄</strong>：攻 +1 骰，戰後依點數差距生還（勝30–80%／敗0–20%）</div>
                     <div>🌉 <strong>一次過建橋</strong>：限純海域、最長 2 宣告闊度、1 行動即完工送橋頭堡</div>
                     <div>🏝️ <strong>小離島補償</strong>：細島(&lt;300格)或狹地(&lt;35%)送免費橋＋英雄</div>
                 </div>
@@ -381,6 +381,32 @@
             "網紅": "bg-emerald-500/30 border-emerald-400/50 text-emerald-200",
             "各界": "bg-cyan-500/30 border-cyan-400/50 text-cyan-200"
         };
+
+        // 100 種香港英雄戰況／戰績描述（分四大結局各 25 條，涵蓋熱血、搞笑、符碌與苟且偷生）
+        const HERO_BATTLE_LOGS = {"win_survive": ["{H} 一夫當關，大喝一聲「我要打十個！」，將 {D} 殺得片甲不留，毫髮無傷凱旋！", "{H} 施展無雙氣場，{D} 陣腳大亂不戰而潰，{H} 瀟灑撥一撥頭髮揚長而去。", "{H} 靈機一觸使出「借東風」奇策，以壓倒性優勢奪地，仲順手開咗個慶功 Live！", "{H} 憑藉超強觀眾緣令 {D} 守軍臨陣倒戈，兵不血刃大獲全勝，安全歸隊。", "{H} 喺戰場上大喊「呢鋪我全包！」，氣勢如虹輾壓 {D}，戰後精神奕奕。", "{H} 符碌踩中機關反而炸毀 {D} 陣地，自己毫髮無損，網民直呼「好運到離譜」！", "{H} 突然唱起飲歌震懾全場，{D} 守軍聽到呆晒，{H} 趁機輕鬆插旗生還。", "{H} 展現「香港精神」永不言敗，硬生生撕開 {D} 防線，帶著戰利品平安撤回。", "{H} 喺混戰中左閃右避，竟然一滴血都冇扣就攻陷 {D}，仲喺原地打卡留念。", "{H} 祭出經典金句「做人如果冇夢想，同條鹹魚有咩分別？」，士氣爆棚一舉擊潰 {D}！", "{H} 靠一張利嘴舌戰群雄，講到 {D} 守軍懷疑人生主動投降，自己全身而退。", "{H} 喺關鍵時刻爆 Seed，一招橫掃千軍破開 {D}，賽後謙稱「其實唔難」。", "{H} 意外執到對面跌低嘅地圖，精準直搗 {D} 弱點，贏得既輕鬆又好彩！", "{H} 化身「食神」派發黯然銷魂飯，{D} 守軍食到喊晒放棄抵抗，{H} 滿載而歸。", "{H} 喺前線邊打邊做直播，觀眾課金加持下戰力爆燈，輕取 {D} 兼吸粉無數！", "{H} 施展「淩波微步」穿梭彈雨，輕鬆奪下 {D} 據點，連件衫都冇皺過。", "{H} 大叫「出來行，預咗要還！」，一舉清算 {D} 防線，平安返營飲茶。", "{H} 雖然出發前遲到，但一落場就撞正 {D} 換防空檔，符碌大勝仲安全歸來。", "{H} 以德服人，同 {D} 傾咗三句就達成「共識」和平接收土地，全身而退。", "{H} 發揮多年江湖經驗，一招聲東擊西令 {D} 措手不及，從容取勝生還。", "{H} 戰場上靈感大爆發，三兩下手勢搞掂 {D}，順便寫咗首新歌紀念今仗。", "{H} 憑著超凡人望一呼百應，{D} 未開打先輸九成，{H} 輕鬆凱旋歸隊。", "{H} 喺濃煙之中摸黑亂衝，點知誤打誤撞攻入 {D} 指揮部，大吉大利平安收工！", "{H} 戴住黑超淡定指揮，{D} 喺強大壓迫感下節節敗退，{H} 帥氣收隊。", "{H} 完美演繹「贏要贏得漂亮」，以絕對優勢拿下 {D}，成為全場焦點！"], "win_die": ["{H} 拚盡最後一口氣攻陷 {D}，插下旗幟後微笑倒下，留下一代傳奇！", "{H} 喺槍林彈雨中大喊「呢度交畀我！」，成功為大軍打開缺口，壯烈犧牲。", "{H} 與 {D} 守軍血戰到底，雖成功奪地但身受重傷，最終光榮戰死沙場。", "{H} 奮不顧身衝破 {D} 最後防線，以身軀擋住反擊，用生命換來關鍵勝利！", "{H} 戰至力竭仍高舉戰旗，{D} 終於潰敗，而 {H} 亦喺夕陽下英勇就義。", "{H} 臨終前留低名言「幫我睇住香港！」，成功攻下 {D} 後化作星塵。", "{H} 單騎突入 {D} 核心，引爆全場同歸於盡，轟轟烈烈拿下呢片土地！", "{H} 雖然成功插旗，但慶祝時太興奮唔小心跣腳跌落海，悲壯得來有啲無厘頭。", "{H} 激戰過後成功擊退 {D}，卻因為通頂作戰體力透支，光榮倒喺勝利一刻。", "{H} 喺絕境中爆出驚人小宇宙逆轉勝出，但代價係耗盡全部生命力，永別戰場。", "{H} 幫大軍開出勝利之路後，瀟灑揮手話「江湖再見」，從此退隱江湖（陣亡）。", "{H} 以一敵百硬撼 {D}，成功搶下據點後站立而逝，全場起立致敬！", "{H} 成功令 {D} 投降，但自己亦中咗流彈，笑住講句「抵返晒」就安詳離去。", "{H} 憑最後一擊險勝 {D}，可惜傷勢過重，名字從此長存於香港英雄名冊。", "{H} 燃燒生命唱完最後一首安哥曲震碎 {D} 防線，曲終人散，壯烈謝幕。", "{H} 搏命搶灘成功，卻被 {D} 臨走前嘅冷箭射中，成為今仗最悲壯嘅功臣。", "{H} 喺亂軍中為隊友擋下致命一擊，確保 {D} 易手後英勇捐軀。", "{H} 險勝之後大笑三聲「我贏咗啦！」，隨即氣絕身亡，戲劇效果滿分。", "{H} 用盡畢生絕學破開 {D}，功成身退化為傳說，網民紛紛留言「RIP」。", "{H} 喺泥濘中寸土必爭，終於奪得 {D}，自己卻永遠留咗喺呢片土地上。", "{H} 雖然符碌贏咗呢仗，但唔小心食錯戰地過期盒飯，竟然咁就光榮退場！", "{H} 捨身成仁衝散 {D} 陣型，大軍順利進駐，眾人為 {H} 立碑紀念。", "{H} 臨別前拍低最後一條片宣布勝利，隨後斷線消失於戰場迷霧之中。", "{H} 同 {D} 鬥到最後一秒險勝半招，力戰而亡，無愧英雄之名！", "{H} 成功拿下土地後，被天外飛來嘅招牌砸中，留下「贏咗場仗輸咗條命」嘅奇談。"], "lose_survive": ["{H} 見勢色唔對，即刻大叫「三十六著走為上著！」，成功喺 {D} 眼皮底下苟且偷生！", "{H} 攻堅失敗後極速扮路人甲混入人群，竟然順利逃過 {D} 追捕返到基地。", "{H} 雖然打輸咗，但憑住「講數」功力同 {D} 握手言和，執返條命平安撤退。", "{H} 臨陣腳軟跌落草叢，反而避開晒 {D} 嘅炮火，灰頭土臉爬返歸隊。", "{H} 進攻受阻後即時開記者會「強烈譴責」{D}，講完即閃，毫髮無損！", "{H} 喺 {D} 反撲時使出「極速走佬」神技，跑得仲快過追兵，保住一條老命。", "{H} 戰敗後向 {D} 簽咗幾個名影咗張合照，對方心軟放佢一馬，符碌生還！", "{H} 雖然未能攻克 {D}，但好彩身上件防彈背心夠厚，捱咗兩下仲行得走得。", "{H} 一見唔對路即刻話「我去買杯奶茶先」，成功溜之大吉避過一劫。", "{H} 喺混戰中唔小心上錯小巴直返總部，雖然任務失敗但奇蹟生還！", "{H} 攻城唔成反被圍困，關鍵時刻靠裝死呃過 {D} 守軍，半夜靜靜雞爬返屋企。", "{H} 雖然輸咗陣仗，但臨走前順手拉低電閘製造混亂，趁黑安全逃脫。", "{H} 面對 {D} 猛攻決定「留得青山在」，戰術性轉進（撤退）保住性命。", "{H} 打到一半突然電話響，大叫「喂！阿媽搵我食飯！」，竟然咁就走出戰場。", "{H} 進攻失利後立即開啟「潛水模式」，{D} 搵極都搵唔到，三日後自己蒲頭歸隊。", "{H} 靠一張人畜無害嘅笑臉成功令 {D} 放鬆戒備，轉身拔腿狂奔逃出生天。", "{H} 雖然鎩羽而歸，但勝在身手敏捷翻牆走人，只係甩咗隻鞋。", "{H} 進攻失敗當場「跪低認錯」，{D} 笑到冇力追，{H} 趁機連滾帶爬逃走。", "{H} 喺 {D} 火力網中左搖右擺竟然全部擦身而過，雖然輸咗但命大過天！", "{H} 臨危不亂使出「轉移視線」大法，指住天空叫有飛碟，趁機極速撤退。", "{H} 任務失敗後即刻出 Post 話「今次只係熱身」，然後光速搭港鐵返基地。", "{H} 被 {D} 打到鼻青臉腫，但憑住頑強生命力硬係爬返自家領地保命。", "{H} 雖然無功而還，但好彩出發前買咗雙重保險，損手爛腳都總算撿回一命。", "{H} 見風使舵話自己只係「路過考察」，成功呃過 {D} 守軍全身而退。", "{H} 呢仗輸得有啲肉酸，好在最後一刻靠超強求生欲跳上舢舨逃出生天！"], "lose_die": ["{H} 孤軍深入卻中咗 {D} 埋伏，力戰不敵，壯烈陣亡於前線。", "{H} 喺 {D} 堅固防線前撞到頭破血流，寡不敵眾，最終飲恨沙場。", "{H} 雖然氣勢十足，可惜點數太黑完全唔敵 {D}，慘遭全滅退場。", "{H} 衝鋒時太過輕敵，被 {D} 一輪集火瞬間蒸發，連遺言都未趕及講。", "{H} 喺 {D} 面前大放厥詞，點知反被對方一招秒殺，成為全場笑柄兼烈士。", "{H} 進攻失敗後拒絕投降，寧死不屈硬撼 {D} 至最後一刻，英勇就義。", "{H} 誤判形勢直衝 {D} 陷阱，全軍覆沒，網民嘆息「早知唔好衝咁前」。", "{H} 喺混戰中唔小心被自己人絆倒，慘遭 {D} 順勢收頭，死得相當冤枉。", "{H} 試圖以嘴炮說服 {D}，點知對方完全唔受落，當場將 {H} 轟出戰場！", "{H} 出師未捷身先死，未摸到 {D} 城牆就已經被反擊打到魂飛魄散。", "{H} 喺絕望中依然高呼「我唔會放棄！」，但現實殘酷，最終倒喺 {D} 腳下。", "{H} 呢仗運氣差到極點，連擲低點被 {D} 輕鬆反殺，黯然離場。", "{H} 妄想單挑 {D} 主力，結果變成送頭現場，光速陣亡。", "{H} 衝得太快搞到同大部隊脫節，被 {D} 團團包圍，壯志未酬身先死。", "{H} 喺戰場上突然靈感枯竭呆咗三秒，就咁被 {D} 捉住機會一擊必殺。", "{H} 面對 {D} 銅牆鐵壁束手無策，硬衝之下玉石俱焚（只有自己焚）。", "{H} 臨陣失手跌咗武器，被 {D} 毫不留情淘汰出局，成為悲劇人物。", "{H} 喺 {D} 反擊下節節敗退，退到無路可退跳海自盡，一代名人就此落幕。", "{H} 雖然搏晒老命，但始終實力懸殊，最終化作 {D} 戰績榜上嘅一筆。", "{H} 進攻前立咗個「贏完返去結婚」嘅 Flag，結果一語成讖，當場陣亡！", "{H} 喺 {D} 面前表演絕技失手，反而重創自己，尷尬退場。", "{H} 遇上 {D} 嚴陣以待，雙方交鋒一回合就分出勝負，{H} 慘烈戰死。", "{H} 試圖強行突破 {D} 卻被迎頭痛擊，從此消失於香港版圖之上。", "{H} 喺雨夜中孤獨攻堅失敗，望住 {D} 嘅燈火緩緩倒下，令人唏噓。", "{H} 慘敗後被網民洗版恥笑，羞憤交加之下當場退圈（陣亡）！"]};
+
+        // 英雄戰後生還機率：
+        // - 戰勝 (atkSum >= defSum)：差距 0 -> 30%，差距 >= 8 -> 80%（線性遞增）
+        // - 戰敗 (atkSum < defSum)：差距 1 -> 20%，差距 >= 5 -> 0%（線性遞減）
+        function calcHeroSurviveProb(atkSum, defSum) {
+            if (atkSum >= defSum) {
+                const margin = atkSum - defSum;
+                return Math.min(0.80, 0.30 + (margin / 8) * 0.50);
+            } else {
+                const loss = defSum - atkSum;
+                return Math.max(0, 0.20 - ((loss - 1) / 4) * 0.20);
+            }
+        }
+
+        function pickHeroBattleReport(hero, defName, success, survived) {
+            const bucketKey = success
+                ? (survived ? 'win_survive' : 'win_die')
+                : (survived ? 'lose_survive' : 'lose_die');
+            const pool = HERO_BATTLE_LOGS[bucketKey] || HERO_BATTLE_LOGS.win_survive;
+            const tpl = pool[Math.floor(Math.random() * pool.length)];
+            const hLabel = hero ? `【${hero.c}】${hero.n}` : '無名英雄';
+            return tpl.replace(/\{H\}/g, hLabel).replace(/\{D\}/g, defName || '敵軍');
+        }
 
         const HK_TERRAIN_RLE = "a11b85cbcb3cb32a14ba62b80cb4cb3cb32a15b2a43ca18b68cb8cb10cb33a3ca10b4c4ba36ca19b60cb22cb3cb30abc2ac2a10b2a2b2a39ca19b61cb10cb4c4b3cb27a7c6a11bca42c2a24b56cb2c2b2cb2cb2cb3c3bcb27a8c6a11bca2c2a40c3a22b62cb7cbc4b28a7bc8a8c3ba69b51c3b7c3b4c4bcb27a9c10a6b3a8ca63b48cb2c2b47a7c11a14c2a2ba64b23a2b21c3bc7b15cb24cba4b2c11ba4ba9bcbca64b54cb2cb14cb22cbc2ba3bc13b2cac2a11c2ba63b33a3b8cb3cb5c2b41cb6c18b3a8cba58b2a5b32a5b4cb12cb35c2b4c3b2cbc20ba9bca56b4a4b18a23b3cb3cb5c2b37c31a10c3ba54b4a3b20a24b2cbcb40cb5c6b2c19b3a9c3ba54b27a26b3c2b7cb52cb6cb4cba6b4c3a54b28a26b13cb16cb9cb5cb2c29bc2ba4c2bca6c2ba47b29a25b30c2b17cb9cb2c10bc10b2acba7c3a48b28a29b14cb5cb7c3b14c38a5bc4ba8c2a39b28a27b14cb13cbc2b3cb6cbc2bc39b2c6a10c2a39b28a26b30c3b9c25bc26ba10cba39b27a27b32c3b7c25bc25ba52b28a26b42c26ac12ac11a54b27a15ba9b37cb6c25a2bc5ba5c9ba55b26a15b5a6b37c2b6c24ba5cba8c5a58b17ab6a16b6a6b27cb18c3bc19a15c6a16b3a40b16ab5a17b6a6b46c2b3c17ba14bc5a16b4a40b14a4b2a18b7a2b50c3bc7b7c2b2a14c4a8ba6ba4b3a40b13a24b7a2b22c5b25cb2c3b15a13c4a7bc2a5c2a4b4a40b2a2b7a24b31c8b6c2b35a9bc5a10c4a5ca4b3a41b2ab7a24b7c3b21c9b4c5b26a2b2a3ba8c3ba11c7a3c2a5b2a41b10a24b8c2b15c5bc9b3c6b25a17c2a12c8a3c3a4ba43b2ab3aba24b26c14b3c6b26a18ca12c8a3c3a48b2a2b2a26b32c7b3c6b27a31c11a52bab3a25b8cb22c7b4c6b25a2b2a6ba6ca16c11a8ca46b3a22b35c3b7c5b25a5ba3b2a5c3a11c3ac11a8c2a45b2a21b47c4b20a2b3a5b2a3ba18cac15a8c3a44b2a19b29cb18c4b21a10b3a20c18a5bc4a45ba19b48c4b21a33c20a4c4ba64b32cb16c4b10c4b8a32c20a5c4a63b34cb11cb4c2b5cb5c4b9a32c19a5c4a63b29cb5cb12cb2c2b9c5b14a28c16ba7c4a7ba54b29cb29cbc6b17a12cba12c18a2ca3c13b2a51b56cb2cbc6b18a11b2ab2a2b3a4bc17ac3a2c14a52b47cb2cbcb6c8b16cb2a9b9cba5c12b2c2bc4a2c13a51b38c2b21c8b21a4b14a6c20a2c13ba45bab40c3b15cb5c10b4cb14a3b15a5bc19a3c14a43b43c7b8c2bc3bc14b3cb14a3b15a3bc38a42b43c6b8c27b14a3b15a2c35a3c3a40b43c4b10c13b2c13b14a2b17ac34a5c3a38b29c2b10cbc5b7c15bc14b15a2b17ac34a6c2a37b28c4b3cb6c3bc3b4c16bcbc14b15a2b18c33a45b29c21b3c3bc8bc6bc14b36c13b2c16a47b40c2bc22bc20b37c13bc16a50b25c7b2c29b2c18b12c2b24c12bc16a50b24c37bc2bc18b11c2b25c11bc16a51b30cb16c14bcb2c18b39c9b2c19a48b27c14b2c17bc2b2c17b37a3b4c3b3c4bc15a49b34cb5c6b2c2bc9bc14ac4b37a4b5cba3c4ba2c14a49b34cba2b9cbcbc6b4c5bc7ac3b38a7b4a3c5a2cac4ac9a47b27c5ba4c9b3c7b6c3b7ca2c2b39a9ba4c5ba3c2a3c9a47b32a3b13cbc6b8cb7cacb16cb24a15c4a6cac3bc6a46b18a2b13a4b8cb2cb2c5b17cacb40a9ba2ba4c4a5c2a3c7a45b18a4b12a4c9b7c3b12cb5c2b41a8b2cb3aba3cba8c7a35ba11b18a5b51c2b40a6ca2b2c3a2b2a12c3a3c2a34ba12b11a12b36ab14cb13c2b22ab2a5bca3c4ba2ba2c3a7c3ba2c2a48b9a13b13cb15ab5a3b13c2b13cb21a3ba5bca3c4ba2ba2c4aca7c2a2ca49b7a16b20ab4a12b11c5b10c3b20a3ba5bc2a2c5a4c8a6c2a54ba2b2a16b2a2b14a11b2a2b3ab10c6b6c7b19a4b2a5cba3cb3a4c9a4ca83b9a12b20c6b5c8b19a3b4a4bca3b5a4bc12ba83b6a14b10ab9c5b3c2bc7b19a5b2a10b7a4c11a96b3a5b10ab9c4bc11b24a3ba9b6cba4c3bc4acba96b2a7b9ab11c2bc7b2c2b25a12b6ca5c2a2c2a101b3a6b11ab12c3bc2b30a13b5ca9c2a97b3ab3a6b10a2b48a13b2ab3a9c2a97b4a11b8a3b47a17b2a9c3a94b6a11b9a2b22cb24a16b4a9ca94b8a11b8a3b21cb6cb18a15b4a9cab2a89b9a11b9a3b47a16b4a10ba69b2a16b2ab9a11b9a3b47a16b4a10ba85b14a11b9a3ba2b45a6b2a7b4a95b15a23b6a2b2cb37a7b2a78b3ab2a19b17a22b8a2b6cb3cb28a24b2a59b8a17b4c2bc3b8a23b7a3b44a19b2a3b2a51b11a17b19a28ba4b12a2b30a18b2a3b2a48b13a17b3cbc7b3cb4a34b11a3b3ab25a23b2a45b15a16b5cb4c3ab3cb4a34b4cb6a4b2a2b7cb12cb3a24ba45b15a14b12a5b5a36b5cb5a5b2a2b18c2b3a2c2a20ba46b14a13b5c3b4a47b11a6b2ab18c3b2abc3a66b14a12b2c3bc2b6a45b12a10b12cb4c2b5c4a65b13a11b16a44b3ab7a13b9a3b5c2b5c3ba63b15a3b2ab9c4b6a2ba47b4a18b6a3b5c2b3c5a65ba7b13c2b5c5b9a47b2a8b2a9b6a5b5c2b2c5a65bab2ab3a3ba2b26a7b2a48b6a8b4a7b4cb4c2ba66b3cbc2b2a4b5c8b3c4b7a5b3a29b6a13b10a5b3a8b4cba2b3a66b4c4bca4b3c11bc4b2c3b4a5b3a27b11a8b5cb6a5ba8b5cba71b3c7ba2b4c23b2a5b3a25b15aba2b7c3b8a10b4c2ba70b2c10b6c14b2c7b2a6ba24b5c2b2c2b17c5b7a9b4c2ba69b2c11b6c14bcb2c7a31b5c3b2cb3cb13c5b4c2b2a7b5c3b2aba65bc12b4c2bc12b4cb2c5a31b5c2bc2b13cb4c6b7a8b3c5b2ca63babc12b3c3b2c10b6abc4ba32b4c5b11cb5c10b4a9b2c5b2ca60b2cb3c11b4c15b6a3bc3a33b3c6b15c11b6a7b2c2a3c2b3a13ba43c5b2c14bc15b6a4b2a35b3c5b2cbc2bc2b5c11b3cb4a7b2a5b2aba13ba43c6b2c30b6a15b2a23b4c3bc9b5c10b10a14ba55b2abc6b2c30b6ca13b3a24b4c14b3c5bc4b6cb3a69b5c10b2c27bc2bc2a7b5a28b5c11bcb6c2bc5b4c3b2a12ba18ba37bab4c9b3c10bc22a6b6a28b9c3bcb7c10bc8a11b3a17ba39b3c37bc8a8b3a29b20c19ba9b5a58b2c36b2c6a11b3a29b19c9b2c5b4a8b6a57bcbc5bcbc23b7c5a13b2a35b7cb5c5bca2b2c5b2a10b6a55c34b8c4a15b2a33b4ab4ca3b3c7ababc4b2a11b5a54c30b14cb3a49b4a2b4a3b5c6ba3c4b2a70c14a2c12b9a5b2cb4a36b3a10b2a2c3a4b5c6b2a2bc3bca67ba2c14a2c7b13a6c6ba34b5a11ba2c3a2b2a3b2c6b3abc3bca66c2bac13a3c7b7a11c11ba30b4a16c2a8bc6b3a2c3b2a66c16ba3c2b10a13c13a30b3a25b2c5ba5c4b2a65cb7c8b14a16c12a30b5a23b3c2b2a6c5a66c13b6c2b6a20c9a31b6a23b6a7bc4a66b11cb4a2b2c2b4a20bc8a6b2a23b7a2ba21b5a7b2c4a65b9c3ba5bc5b2ac2a17c5acba6b3a22b4a2b6a21b5a8c4a66c11ba6c10a18c2a11b2a23b2aba2b5a21cba3b2a7c4a66b7cbcba8bc8a31ba25ba4b4a21c2a4b2a7c4a65b9ca12c2a2c2a33ba30b2a6b4a17b2a8b5a65bc7a52b4a26b2a2b9a17b3a9ba69b3a2ba50b6a27b9a20b3a78b2a43b2a9b3a31b8a21b4a77b2a43b2a9b2a32b6a23b4a121b4a41b7a23b3a123b3a41b8a149ba42b5ab2a35ba10ba75b2a66b7a2b2a31b5a9ba75b2a66b8a2ba31b5a8b2a75ba2b2a64b4ab2a36b2a10ba192b2a196b5a194b6a193b7a81b3a109b7a81b2a110b7a78b5a111b2a82b2a115ba660";
         const HK_18_DISTRICTS = [{"id": 1, "zh": "北區", "en": "North", "lx": 120, "ly": 17, "small": false, "poly": [[86, 17], [96, 12], [108, 6], [120, 4], [132, 8], [144, 12], [166, 8], [166, 25], [144, 27], [130, 25], [118, 25], [106, 29], [94, 29], [86, 24]]}, {"id": 2, "zh": "元朗區", "en": "Yuen Long", "lx": 72, "ly": 39, "small": false, "poly": [[34, 42], [44, 34], [56, 26], [68, 22], [80, 18], [86, 17], [86, 24], [94, 29], [95, 44], [91, 54], [77, 56], [65, 54], [53, 46], [34, 46]]}, {"id": 3, "zh": "屯門區", "en": "Tuen Mun", "lx": 48, "ly": 57, "small": false, "poly": [[12, 44], [34, 46], [53, 46], [65, 54], [71, 62], [71, 73], [42, 73], [12, 70]]}, {"id": 4, "zh": "大埔區", "en": "Tai Po", "lx": 108, "ly": 41, "small": false, "poly": [[94, 29], [106, 29], [118, 25], [130, 25], [144, 27], [166, 25], [186, 0], [200, 0], [200, 52], [166, 49], [154, 46], [140, 46], [128, 50], [118, 50], [106, 54], [91, 54], [95, 44]]}, {"id": 5, "zh": "沙田區", "en": "Sha Tin", "lx": 124, "ly": 61, "small": false, "poly": [[106, 54], [118, 50], [128, 50], [140, 46], [146, 56], [144, 66], [134, 72], [126, 75], [114, 75], [106, 74], [102, 66], [102, 58]]}, {"id": 6, "zh": "荃灣區", "en": "Tsuen Wan", "lx": 86, "ly": 62, "small": false, "poly": [[65, 54], [77, 56], [91, 54], [106, 54], [102, 58], [102, 66], [106, 74], [98, 74], [92, 71], [81, 71], [79, 86], [72, 91], [64, 93], [53, 92], [56, 80], [71, 73], [71, 62]]}, {"id": 7, "zh": "葵青區", "en": "Kwai Tsing", "lx": 88, "ly": 76, "small": true, "poly": [[81, 71], [92, 71], [98, 74], [106, 74], [105, 80], [96, 81], [93, 84], [79, 84], [79, 82]]}, {"id": 8, "zh": "西貢區", "en": "Sai Kung", "lx": 158, "ly": 54, "small": false, "poly": [[140, 46], [154, 46], [166, 49], [200, 52], [200, 120], [141, 114], [140, 102], [138, 93], [136, 91], [132, 84], [128, 78], [126, 75], [134, 72], [144, 66], [146, 56]]}, {"id": 10, "zh": "深水埗區", "en": "Sham Shui Po", "lx": 107, "ly": 79, "small": true, "poly": [[95, 81], [105, 80], [106, 74], [114, 75], [113, 81], [108, 84], [104, 86], [95, 86]]}, {"id": 11, "zh": "油尖旺區", "en": "Yau Tsim Mong", "lx": 110, "ly": 87, "small": true, "poly": [[104, 86], [108, 84], [113, 81], [114, 86], [114, 93.2], [104, 93.2]]}, {"id": 12, "zh": "九龍城區", "en": "Kowloon City", "lx": 116, "ly": 82, "small": true, "poly": [[113, 81], [114, 75], [117, 77], [119, 81], [124, 82], [127, 88], [124, 91.5], [114, 92.5], [114, 86]]}, {"id": 13, "zh": "黃大仙區", "en": "Wong Tai Sin", "lx": 121, "ly": 78, "small": true, "poly": [[114, 75], [126, 75], [128, 78], [124, 82], [119, 81], [117, 77]]}, {"id": 14, "zh": "觀塘區", "en": "Kwun Tong", "lx": 130, "ly": 86, "small": true, "poly": [[124, 82], [128, 78], [132, 84], [136, 91], [135.5, 93.2], [127, 92.5], [127, 88]]}, {"id": 15, "zh": "中西區", "en": "Central & Western", "lx": 101, "ly": 99, "small": true, "poly": [[90, 93.3], [110, 93.3], [110, 102], [104, 103], [95, 104], [90, 102]]}, {"id": 16, "zh": "灣仔區", "en": "Wan Chai", "lx": 114, "ly": 98, "small": true, "poly": [[110, 93.3], [118, 93.3], [118, 103], [110, 102]]}, {"id": 17, "zh": "東區", "en": "Eastern", "lx": 127, "ly": 99, "small": true, "poly": [[118, 91.5], [126, 91.8], [133, 93.5], [140, 94.5], [140, 107], [130, 107], [124, 104], [118, 103]]}, {"id": 18, "zh": "南區", "en": "Southern", "lx": 118, "ly": 111, "small": false, "poly": [[95, 104], [104, 103], [110, 102], [118, 103], [124, 104], [130, 107], [140, 107], [140, 128], [110, 128], [108, 114.5], [101, 114.5], [96, 111]]}, {"id": 9, "zh": "離島區", "en": "Islands", "lx": 35, "ly": 106, "small": false, "poly": [[0, 76], [56, 80], [53, 92], [64, 93], [72, 91], [78, 96], [78, 110], [96, 111], [101, 114.5], [108, 114.5], [110, 128], [160, 128], [160, 144], [0, 144]]}];
@@ -1855,7 +1881,7 @@
                         `<option value="${i}">${this.heroTag(h)}</option>`
                     ).join('');
                     document.getElementById('dice-hero-label').textContent =
-                        `🦸 派出英雄 (+1 粒進攻骰，現有 ${availHeroes.length} 名，用後陣亡)`;
+                        `🦸 派出英雄 (+1 粒進攻骰，現有 ${availHeroes.length} 名，勝30-80%／敗0-20%生還)`;
                     heroWrap.classList.remove('hidden');
                 } else {
                     heroWrap.classList.add('hidden');
@@ -1895,15 +1921,14 @@
 
             executeDiceRoll() {
                 if (!this.pendingDice) return;
-                const { atk, cells, hasEnemyWall, gx, gy } = this.pendingDice;
+                const { atk, def, cells, hasEnemyWall, gx, gy } = this.pendingDice;
                 const availHeroes = atk.heroList || [];
                 const useHero = document.getElementById('dice-use-hero').checked && availHeroes.length > 0;
                 let deployedHero = null;
+                let deployedIdx = -1;
                 if (useHero) {
-                    const hIdx = Math.max(0, Math.min(availHeroes.length - 1, parseInt(document.getElementById('dice-hero-select').value || '0', 10)));
-                    deployedHero = availHeroes.splice(hIdx, 1)[0];
-                    if (!Array.isArray(atk.fallenHeroes)) atk.fallenHeroes = [];
-                    atk.fallenHeroes.push(deployedHero);
+                    deployedIdx = Math.max(0, Math.min(availHeroes.length - 1, parseInt(document.getElementById('dice-hero-select').value || '0', 10)));
+                    deployedHero = availHeroes[deployedIdx];
                 }
 
                 const atkCount = BASE_ATK_DICE + (deployedHero ? 1 : 0);
@@ -1919,28 +1944,44 @@
                 document.getElementById('dice-atk-sum').textContent = `總點數：${atkSum}`;
                 document.getElementById('dice-def-sum').textContent = `總點數：${defSum}`;
 
-                const heroNote = deployedHero ? ` · ${this.heroTag(deployedHero)} 出戰後陣亡` : '';
                 const success = atkSum >= defSum; // 2d6 vs 2d6，和局攻方勝
                 const resEl = document.getElementById('dice-result-text');
 
+                // 判定英雄生還與產生戰況描述
+                let heroReportHtml = '';
+                if (deployedHero) {
+                    const survProb = calcHeroSurviveProb(atkSum, defSum);
+                    const survived = Math.random() < survProb;
+                    const probPct = Math.round(survProb * 100);
+                    if (!survived) {
+                        availHeroes.splice(deployedIdx, 1);
+                        if (!Array.isArray(atk.fallenHeroes)) atk.fallenHeroes = [];
+                        atk.fallenHeroes.push(deployedHero);
+                    }
+                    const report = pickHeroBattleReport(deployedHero, def?.name || '敵軍', success, survived);
+                    const badge = survived
+                        ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-200 text-[10px] font-black mr-1">💚 生還 (${probPct}%)</span>`
+                        : `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-black mr-1">💀 陣亡 (生還率 ${probPct}%)</span>`;
+                    heroReportHtml = `<div class="mt-2 p-2.5 rounded-xl bg-slate-900/80 border border-white/15 text-left text-xs font-bold text-amber-100 leading-relaxed">${badge}${report}</div>`;
+                }
+
                 if (success) {
                     const tieTxt = atkSum === defSum ? '（和局，進攻方勝）' : '';
-                    resEl.textContent = `🎉 進攻成功${tieTxt}！成功奪取對方領地（圍牆已消耗，橋樑保留）${heroNote}`;
-                    resEl.className = 'text-xs sm:text-sm font-black text-emerald-300 min-h-[24px] mb-4 leading-relaxed';
+                    resEl.innerHTML = `<div class="text-emerald-300">🎉 進攻成功${tieTxt}！奪取對方領地（圍牆已消耗，橋樑保留）</div>${heroReportHtml}`;
+                    resEl.className = 'text-xs sm:text-sm font-black min-h-[24px] mb-4 leading-relaxed';
                     this.pendingDice.capturedLms = this.applyCaptureCells(cells, atk.slot, true);
                     this.lastPulse = { wx: gx * CELL_SIZE + 7, wy: gy * CELL_SIZE + 7, color: PLAYER_PALETTE[atk.colorIdx].fill, at: performance.now() };
                 } else {
-                    // 進攻失敗：無法搶奪有主地，但範圍內的無主地仍歸進攻方所有！
                     const neutralCells = cells.filter(c => this.ownerGrid[c] === 0);
                     if (neutralCells.length > 0) {
                         this.pendingDice.capturedLms = this.applyCaptureCells(neutralCells, atk.slot, false);
                         this.lastPulse = { wx: gx * CELL_SIZE + 7, wy: gy * CELL_SIZE + 7, color: '#facc15', at: performance.now() };
-                        resEl.textContent = `🛡️ 進攻失敗，未能搶奪敵地；但已獲得範圍內的 ${neutralCells.length} 格無主地${heroNote}`;
+                        resEl.innerHTML = `<div class="text-rose-300">🛡️ 進攻失敗，未能搶奪敵地；但已獲得範圍內的 ${neutralCells.length} 格無主地</div>${heroReportHtml}`;
                     } else {
                         this.pendingDice.capturedLms = [];
-                        resEl.textContent = `🛡️ 進攻失敗！防守方守住陣地${heroNote}`;
+                        resEl.innerHTML = `<div class="text-rose-300">🛡️ 進攻失敗！防守方守住陣地</div>${heroReportHtml}`;
                     }
-                    resEl.className = 'text-xs sm:text-sm font-black text-rose-300 min-h-[24px] mb-4 leading-relaxed';
+                    resEl.className = 'text-xs sm:text-sm font-black min-h-[24px] mb-4 leading-relaxed';
                 }
                 this.mapDirty = true;
 
@@ -2254,31 +2295,49 @@
                 } else {
                     const useHero = (p.heroList || []).length > 0 && (bestChoice.enemyWall || Math.random() < 0.65);
                     let deployedHero = null;
-                    if (useHero) {
-                        deployedHero = p.heroList.shift();
-                        if (!Array.isArray(p.fallenHeroes)) p.fallenHeroes = [];
-                        p.fallenHeroes.push(deployedHero);
+                    if (useHero) deployedHero = p.heroList[0];
+
+                    // 找出主要防守玩家名稱以顯示於戰況描述
+                    const enemyCnt = {};
+                    for (const c of bestChoice.cells) {
+                        const o = this.ownerGrid[c];
+                        if (o > 0 && o !== p.slot) enemyCnt[o] = (enemyCnt[o] || 0) + 1;
                     }
+                    const topDefSlot = Number(Object.keys(enemyCnt).sort((a, b) => enemyCnt[b] - enemyCnt[a])[0] || 0);
+                    const defPlayer = this.players.find(pl => pl.slot === topDefSlot);
+
                     const atkCount = BASE_ATK_DICE + (deployedHero ? 1 : 0);
                     const defCount = BASE_DEF_DICE + (bestChoice.enemyWall ? 1 : 0);
                     const roll = (cnt) => Array.from({ length: cnt }, () => 1 + Math.floor(Math.random() * 6)).reduce((a, b) => a + b, 0);
                     const atkSum = roll(atkCount), defSum = roll(defCount);
-                    const heroMsg = deployedHero ? `（派出 ${deployedHero.n}）` : '';
+                    const success = atkSum >= defSum;
                     this.lastPulse = { wx: bestChoice.gx * CELL_SIZE + 7, wy: bestChoice.gy * CELL_SIZE + 7, color: PLAYER_PALETTE[p.colorIdx].fill, at: performance.now() };
 
-                    if (atkSum >= defSum) {
+                    let botHeroToast = '';
+                    if (deployedHero) {
+                        const survProb = calcHeroSurviveProb(atkSum, defSum);
+                        const survived = Math.random() < survProb;
+                        if (!survived) {
+                            p.heroList.shift();
+                            if (!Array.isArray(p.fallenHeroes)) p.fallenHeroes = [];
+                            p.fallenHeroes.push(deployedHero);
+                        }
+                        const report = pickHeroBattleReport(deployedHero, defPlayer?.name || '敵軍', success, survived);
+                        botHeroToast = `${survived ? '💚' : '💀'} ${report}`;
+                    }
+
+                    if (success) {
                         const lms = this.applyCaptureCells(bestChoice.cells, p.slot, true);
                         for (let i = 0; i < lms.length; i++) this.botPickLandmarkReward(p);
-                        this.toast(`⚔️ ${p.avatar} ${p.name}${heroMsg} 擲骰 ${atkSum} vs ${defSum} 攻佔成功！`, 'warning');
+                        this.toast(botHeroToast || `⚔️ ${p.avatar} ${p.name} 擲骰 ${atkSum} vs ${defSum} 攻佔成功！`, 'warning');
                     } else {
-                        // 失敗仍獲得範圍內的無主地！
                         const neutralCells = bestChoice.cells.filter(c => this.ownerGrid[c] === 0);
                         if (neutralCells.length > 0) {
                             const lms = this.applyCaptureCells(neutralCells, p.slot, false);
                             for (let i = 0; i < lms.length; i++) this.botPickLandmarkReward(p);
-                            this.toast(`🛡️ ${p.avatar} ${p.name}${heroMsg} 進攻失敗 (${atkSum} vs ${defSum})，獲得 ${neutralCells.length} 格無主地`, 'info');
+                            this.toast(botHeroToast || `🛡️ ${p.avatar} ${p.name} 進攻失敗 (${atkSum} vs ${defSum})，獲得 ${neutralCells.length} 格無主地`, 'info');
                         } else {
-                            this.toast(`🛡️ ${p.avatar} ${p.name}${heroMsg} 擲骰 ${atkSum} vs ${defSum} 進攻失敗`, 'info');
+                            this.toast(botHeroToast || `🛡️ ${p.avatar} ${p.name} 擲骰 ${atkSum} vs ${defSum} 進攻失敗`, 'info');
                         }
                     }
                     this.consumeAP(1);
