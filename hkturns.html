@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>香港回合制爭霸戰 v15 - 聯機大廳 / 熱座對戰</title>
+    <title>香港回合制爭霸戰 v17 - 聯機大廳 / 熱座對戰</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -414,6 +414,10 @@
                     <div id="lobby-guest-wait" class="hidden flex-1 py-3 px-4 rounded-2xl bg-white/8 border border-white/15 text-center text-xs sm:text-sm font-bold text-sky-200">
                         ⏳ 等待房主開始對戰…
                     </div>
+                    <label id="btn-lobby-import-save" class="hidden px-3.5 py-3 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-xs font-bold text-emerald-200 flex items-center justify-center cursor-pointer transition shrink-0" title="匯入先前聯機或熱座存檔，直接同步給全房續局">
+                        📥 匯入續局
+                        <input type="file" accept=".json" class="hidden" onchange="app.importOnlineSaveJson(event)">
+                    </label>
                     <button type="button" onclick="app.openHeroRoster()" class="px-4 py-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-bold text-amber-200">
                         📜 英雄庫
                     </button>
@@ -508,8 +512,8 @@
                 <!-- 規則速覽 -->
                 <div class="p-3 rounded-2xl bg-white/5 border border-white/10 text-[11px] text-sky-200/95 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     <div>🎲 <strong>攻防骰制</strong>：2d6 vs 2d6（和局攻方勝），失敗仍獲無主地</div>
-                    <div>🦸 <strong>300 名英雄</strong>：攻 +1 骰，依點數差距生還（勝30–80%／敗0–20%）</div>
-                    <div>🏛️ <strong>純整數地標分</strong>：愈偏遠越高分（市區1分／大嶼山2–3分／小離島5分），每回合限2次免費獎勵</div>
+                    <div>🦸 <strong>精銳首戰</strong>：主動召喚英雄首戰死亡風險減半；勝30–80%／敗0–20%生還</div>
+                    <div>🏛️ <strong>純整數地標分</strong>：港島全1分／九龍1分／大嶼山2–3分／小離島5分；開局避港九與最近3點互斥</div>
                     <div>✂️ <strong>飛地輕量保底</strong>：1回合可補救；未接回必失最小飛地(≤起始面積)，失地夠重免扣⚡-1</div>
                 </div>
 
@@ -601,6 +605,7 @@
                     <div class="hidden sm:flex items-center gap-1.5 pointer-events-auto w-fit">
                         <button id="btn-game-save" onclick="app.saveGame(true)" class="px-2.5 py-1 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/60 text-emerald-200 text-xs font-black">💾 儲存</button>
                         <button id="btn-game-sync" onclick="app.requestManualSync()" class="hidden px-2.5 py-1 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/60 text-emerald-200 text-xs font-black">🔄 同步</button>
+                        <button id="btn-host-export" onclick="app.exportOnlineSaveJson()" class="hidden px-2.5 py-1 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-400/60 text-amber-200 text-xs font-black" title="將目前聯機戰局匯出為 JSON 備份，日後可於大廳匯入續局">📤 匯出存檔</button>
                         <button id="btn-host-skip" onclick="app.hostForceSkipTurn()" class="hidden px-2.5 py-1 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-400/60 text-rose-200 text-xs font-black" title="若目前連線玩家掛機或斷線，房主可強制跳過其回合">⏭️ 跳過該玩家</button>
                         <button onclick="app.openHeroRoster()" class="px-2.5 py-1 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-400/60 text-amber-200 text-xs font-black">📜 英雄庫</button>
                         <button onclick="app.toggleDistricts()" id="btn-toggle-dist" class="px-2.5 py-1 rounded-xl bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400/60 text-cyan-200 text-xs font-black">🗺️ 18區:開</button>
@@ -622,6 +627,7 @@
                 <div id="mobile-menu-dropdown" class="hidden sm:hidden absolute z-50 hud-panel rounded-2xl p-1.5 flex flex-col gap-1 shadow-2xl w-40" style="top: calc(var(--sat) + 48px); right: calc(var(--sar) + 8px);">
                     <button id="btn-game-save-m" onclick="app.saveGame(true); app.closeMobileOverlays();" class="w-full px-3 py-2.5 rounded-xl bg-emerald-950/80 active:bg-emerald-800 text-emerald-200 text-xs font-black text-left">💾 儲存進度</button>
                     <button id="btn-game-sync-m" onclick="app.requestManualSync(); app.closeMobileOverlays();" class="hidden w-full px-3 py-2.5 rounded-xl bg-emerald-950/80 active:bg-emerald-800 text-emerald-200 text-xs font-black text-left">🔄 立即同步</button>
+                    <button id="btn-host-export-m" onclick="app.exportOnlineSaveJson(); app.closeMobileOverlays();" class="hidden w-full px-3 py-2.5 rounded-xl bg-amber-950/80 active:bg-amber-800 text-amber-200 text-xs font-black text-left">📤 匯出存檔</button>
                     <button id="btn-host-skip-m" onclick="app.hostForceSkipTurn(); app.closeMobileOverlays();" class="hidden w-full px-3 py-2.5 rounded-xl bg-rose-950/80 active:bg-rose-800 text-rose-200 text-xs font-black text-left">⏭️ 跳過該玩家</button>
                     <button onclick="app.openHeroRoster(); app.closeMobileOverlays();" class="w-full px-3 py-2.5 rounded-xl bg-amber-950/80 active:bg-amber-800 text-amber-200 text-xs font-black text-left">📜 英雄名冊</button>
                     <button onclick="app.toggleDistricts(); app.closeMobileOverlays();" id="btn-toggle-dist-m" class="w-full px-3 py-2.5 rounded-xl bg-cyan-950/80 active:bg-cyan-800 text-cyan-200 text-xs font-black text-left">🗺️ 18區:開</button>
@@ -1067,6 +1073,13 @@
                     lm.tier = isize < 1000 ? '港島' : '主陸';
                 }
             }
+            // 港島全改 1 分（保留全圖地標佔領與顯示，但壓低港島起手與島內分差）
+            for (let i = 0; i < n; i++) {
+                const lm = HK_LANDMARKS[i];
+                if (lm.did >= 15 && lm.did <= 18) {
+                    lm.pts = 1;
+                }
+            }
         })();
 
         function getBaseRadiusForPlayerCount(n) {
@@ -1339,9 +1352,10 @@
                 return { n: picked.n, c: picked.c, wins: 0, losses: 0, survivals: 0, battles: 0, worstMargin: 0 };
             }
 
-            grantHeroToPlayer(p) {
+            grantHeroToPlayer(p, isElite = false) {
                 if (!Array.isArray(p.heroList)) p.heroList = [];
                 const hero = this.drawRandomHero();
+                if (isElite) hero.eliteFirstBattle = true;
                 p.heroList.push(hero);
                 return hero;
             }
@@ -1349,9 +1363,11 @@
             heroTag(h, withStats = false) {
                 if (!h) return '無名英雄';
                 let base = `【${h.c}】${h.n}`;
+                if (h.eliteFirstBattle && (h.battles || 0) === 0) base = `🛡️${base}`;
                 if (withStats) {
                     const parts = [];
                     if (this.isUndyingLegend(h)) parts.push('👑不死傳奇');
+                    if (h.eliteFirstBattle && (h.battles || 0) === 0) parts.push('精銳首戰');
                     if ((h.wins || 0) > 0) parts.push(`★${h.wins}勝`);
                     if ((h.losses || 0) > 0) parts.push(`${h.losses}敗`);
                     if (parts.length > 0) base += ` (${parts.join('·')})`;
@@ -1860,6 +1876,88 @@
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(a.href), 500);
             }
+            exportOnlineSaveJson() {
+                if (this.playMode !== 'online' || !this.isHost || this.players.length === 0) return;
+                const payload = this.buildSavePayload();
+                payload.isOnlineSave = true;
+                payload.roomCode = this.roomCode || '';
+                payload.lobbySettings = this.lobbySettings;
+                payload.lobbyMembers = this.lobbyMembers;
+                const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `hk_online_room${this.roomCode || 'save'}_r${this.round}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 500);
+                this.toast(`📤 已匯出聯機戰局存檔（第 ${this.round} 輪）`, 'success');
+            }
+
+            importOnlineSaveJson(ev) {
+                const file = ev.target.files?.[0];
+                ev.target.value = '';
+                if (!file || this.playMode !== 'online' || !this.isHost) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const data = JSON.parse(String(reader.result));
+                        if (!data || !Array.isArray(data.players) || !data.ownerRLE) throw new Error('bad');
+                        if (data.gameOver) {
+                            this.toast('⚠️ 此存檔已結束，請選擇進行中的戰局存檔', 'warning');
+                            return;
+                        }
+
+                        // 將目前大廳中的真人玩家按 clientId / 名稱 優先配對回原有勢力；未入房空位暫由電腦接管
+                        const currentHumans = this.lobbyMembers.filter(m => !m.isBot && !m.isSpectator);
+                        const usedHumanIds = new Set();
+                        const remappedPlayers = data.players.map(pl => ({ ...pl }));
+
+                        // 第一輪：clientId 精準配對
+                        remappedPlayers.forEach(pl => {
+                            const exact = currentHumans.find(m => !usedHumanIds.has(m.clientId) && m.clientId === pl.clientId);
+                            if (exact) {
+                                usedHumanIds.add(exact.clientId);
+                                pl.clientId = exact.clientId;
+                                pl.name = exact.name;
+                                pl.avatar = exact.avatar;
+                                pl.isBot = false;
+                            }
+                        });
+
+                        // 第二輪：尚未配對的真人玩家，依序接管原真人/未配對勢力位（方便跨裝置續局）
+                        const leftoverHumans = currentHumans.filter(m => !usedHumanIds.has(m.clientId));
+                        let lhIdx = 0;
+                        remappedPlayers.forEach(pl => {
+                            const alreadyMatched = usedHumanIds.has(pl.clientId);
+                            if (!alreadyMatched && !pl.isBot && lhIdx < leftoverHumans.length) {
+                                const h = leftoverHumans[lhIdx++];
+                                usedHumanIds.add(h.clientId);
+                                pl.clientId = h.clientId;
+                                pl.name = h.name;
+                                pl.avatar = h.avatar;
+                                pl.isBot = false;
+                            } else if (!alreadyMatched && !pl.isBot) {
+                                // 原本的真人尚未入房，暫由電腦代打（對方之後入房可繼續觀戰或由房主安排）
+                                pl.isBot = true;
+                            }
+                        });
+
+                        data.players = remappedPlayers;
+                        this.playMode = 'online';
+                        this.isHost = true;
+                        this.stateSeq = 0;
+                        this.lastAppliedSeq = -1;
+                        this.pendingActionId = 0;
+                        this.lastActionIds = {};
+                        this.applyLoadedPayload(data);
+                        this.addNews('major', '💾', `房主已載入存檔（第 ${this.round} 輪），全房立即接續戰局！`, '#34d399');
+                        this.broadcastGameState(true);
+                        this.toast(`✅ 已匯入存檔（第 ${this.round} 輪）並同步給全房！`, 'success');
+                    } catch (e) {
+                        this.toast('❌ 存檔格式無效，匯入失敗', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            }
 
             importSaveJson(ev) {
                 const file = ev.target.files?.[0];
@@ -2148,27 +2246,82 @@
                 this.maybeRunBotTurn();
             }
 
-            pickWellSpacedLandmarks(n) {
-                const indices = Array.from({ length: HK_LANDMARKS.length }, (_, i) => i);
-                let best = null, bestMinDist = -1;
-                for (let trial = 0; trial < 260; trial++) {
-                    const pool = indices.slice();
-                    for (let i = pool.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [pool[i], pool[j]] = [pool[j], pool[i]];
+            buildNearestSets(k) {
+                const sets = [];
+                for (let i = 0; i < HK_LANDMARKS.length; i++) {
+                    const a = HK_LANDMARKS[i];
+                    const dists = [];
+                    for (let j = 0; j < HK_LANDMARKS.length; j++) {
+                        if (i === j) continue;
+                        const b = HK_LANDMARKS[j];
+                        dists.push([Math.hypot(a.gx - b.gx, a.gy - b.gy), j]);
                     }
-                    const chosen = pool.slice(0, n);
-                    let minD = Infinity;
-                    for (let i = 0; i < n; i++) {
-                        for (let j = i + 1; j < n; j++) {
-                            const a = HK_LANDMARKS[chosen[i]], b = HK_LANDMARKS[chosen[j]];
-                            const d = Math.hypot(a.gx - b.gx, a.gy - b.gy);
-                            if (d < minD) minD = d;
+                    dists.sort((x, y) => x[0] - y[0]);
+                    sets.push(new Set(dists.slice(0, k).map(d => d[1])));
+                }
+                return sets;
+            }
+
+            pickWellSpacedLandmarks(n) {
+                // 港島 (15..18) 與九龍 (10..14) 不作起始點
+                const elig = [];
+                for (let i = 0; i < HK_LANDMARKS.length; i++) {
+                    const did = HK_LANDMARKS[i].did;
+                    if (did < 10 || did > 18) elig.push(i);
+                }
+                const near3 = this.buildNearestSets(3);
+                const near2 = this.buildNearestSets(2);
+
+                const tryMutual = (nearSets, tries, preferFarthest) => {
+                    let best = null, bestSum = -1;
+                    for (let t = 0; t < tries; t++) {
+                        const pool = elig.slice();
+                        for (let i = pool.length - 1; i > 0; i--) {
+                            const j = Math.floor(Math.random() * (i + 1));
+                            [pool[i], pool[j]] = [pool[j], pool[i]];
+                        }
+                        const chosen = [];
+                        for (let i = 0; i < pool.length && chosen.length < n; i++) {
+                            const cand = pool[i];
+                            let conflict = false;
+                            for (let s = 0; s < chosen.length; s++) {
+                                const prev = chosen[s];
+                                if (nearSets[prev].has(cand) || nearSets[cand].has(prev)) {
+                                    conflict = true;
+                                    break;
+                                }
+                            }
+                            if (!conflict) chosen.push(cand);
+                        }
+                        if (chosen.length === n) {
+                            if (!preferFarthest) return chosen;
+                            let sumD = 0;
+                            for (let a = 0; a < n; a++) {
+                                for (let b = a + 1; b < n; b++) {
+                                    sumD += Math.hypot(HK_LANDMARKS[chosen[a]].gx - HK_LANDMARKS[chosen[b]].gx, HK_LANDMARKS[chosen[a]].gy - HK_LANDMARKS[chosen[b]].gy);
+                                }
+                            }
+                            if (sumD > bestSum) { bestSum = sumD; best = chosen; }
                         }
                     }
-                    if (minD > bestMinDist) { bestMinDist = minD; best = chosen; }
+                    return best;
+                };
+
+                // 1) 首選：最近 3 個地點皆無其他玩家（雙向互斥）
+                const strict3 = tryMutual(near3, 400, false);
+                if (strict3) return strict3;
+
+                // 2) 放寬：最近 2 個地點無玩家，並以最偏遠（總距離最大）優先
+                const relaxed2 = tryMutual(near2, 400, true);
+                if (relaxed2) return relaxed2;
+
+                // 3) 最終保底：由剩餘可選地標中補齊至 n 個
+                const pool = elig.slice();
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
                 }
-                return best;
+                return pool.slice(0, Math.min(n, pool.length));
             }
 
             getConnectedLandCircle(cx, cy, r) {
@@ -2442,6 +2595,9 @@
                 document.getElementById('btn-game-save-m')?.classList.toggle('hidden', isOnline);
                 document.getElementById('btn-game-sync')?.classList.toggle('hidden', !isOnline);
                 document.getElementById('btn-game-sync-m')?.classList.toggle('hidden', !isOnline);
+                const showHostExport = isOnline && this.isHost && !this.gameOver;
+                document.getElementById('btn-host-export')?.classList.toggle('hidden', !showHostExport);
+                document.getElementById('btn-host-export-m')?.classList.toggle('hidden', !showHostExport);
                 const showHostSkip = isOnline && this.isHost && !this.gameOver && !p.isBot && p.clientId !== this.myClientId;
                 document.getElementById('btn-host-skip')?.classList.toggle('hidden', !showHostSkip);
                 document.getElementById('btn-host-skip-m')?.classList.toggle('hidden', !showHostSkip);
@@ -2718,9 +2874,9 @@
                     this.sendGuestAction({ cmd: 'summon_hero' });
                     return;
                 }
-                const hero = this.grantHeroToPlayer(p);
-                this.addNews('hero', '🦸', `${p.avatar} ${p.name} 召喚了 ${this.heroTag(hero)} 入隊！`, PLAYER_PALETTE[p.colorIdx].fill);
-                this.toast(`🦸 ${p.name} 召喚了 ${this.heroTag(hero)}！（目前共 ${p.heroList.length} 名）`, 'success');
+                const hero = this.grantHeroToPlayer(p, true);
+                this.addNews('hero', '🦸', `${p.avatar} ${p.name} 主動召喚精銳 ${this.heroTag(hero)} 入隊（首戰死亡風險減半）！`, PLAYER_PALETTE[p.colorIdx].fill);
+                this.toast(`🛡️ 召喚精銳 ${this.heroTag(hero)}（首戰死傷減半）！`, 'success');
                 this.selectedAction = 'claim';
                 this.consumeAP(1);
             }
@@ -3836,7 +3992,10 @@
 
                 let heroReportHtml = '';
                 if (deployedHero) {
-                    const survProb = calcHeroSurviveProb(atkSum, defSum);
+                    const baseSurvProb = calcHeroSurviveProb(atkSum, defSum);
+                    const isEliteFirst = !!(deployedHero.eliteFirstBattle && (deployedHero.battles || 0) === 0);
+                    const deathProb = isEliteFirst ? (1 - baseSurvProb) * 0.5 : (1 - baseSurvProb);
+                    const survProb = 1 - deathProb;
                     const survived = Math.random() < survProb;
                     const probPct = Math.round(survProb * 100);
                     if (!survived) {
@@ -3845,11 +4004,12 @@
                         atk.fallenHeroes.push(deployedHero);
                     }
                     const { becameLegend, report } = this.applyHeroCombatRecord(atk, def, deployedHero, success, survived, atkSum, defSum);
+                    const eliteTag = isEliteFirst ? `<span class="inline-block px-1.5 py-0.5 rounded bg-cyan-400/25 text-cyan-200 text-[10px] font-black mr-1">🛡️ 精銳首戰減半</span>` : '';
                     const legendTag = becameLegend ? `<span class="inline-block px-1.5 py-0.5 rounded bg-yellow-400 text-slate-950 text-[10px] font-black mr-1">👑 晉升不死傳奇！</span>` : '';
                     const badge = survived
                         ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-200 text-[10px] font-black mr-1">💚 生還 (${probPct}%)</span>`
                         : `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-black mr-1">💀 陣亡 (生還率 ${probPct}%)</span>`;
-                    heroReportHtml = `<div class="mt-2 p-2.5 rounded-xl bg-slate-900/80 border ${this.isUndyingLegend(deployedHero) ? 'legend-gold' : 'border-white/15'} text-left text-xs font-bold text-amber-100 leading-relaxed">${legendTag}${badge}${report}</div>`;
+                    heroReportHtml = `<div class="mt-2 p-2.5 rounded-xl bg-slate-900/80 border ${this.isUndyingLegend(deployedHero) ? 'legend-gold' : 'border-white/15'} text-left text-xs font-bold text-amber-100 leading-relaxed">${eliteTag}${legendTag}${badge}${report}</div>`;
                 } else {
                     const pal = PLAYER_PALETTE[atk.colorIdx];
                     this.addNews('battle', success ? '⚔️' : '🛡️', `${atk.avatar}${atk.name} 進攻 ${def?.avatar || ''}${def?.name || '敵軍'}（${atkSum} vs ${defSum}）${success ? '奪地成功！' : '攻勢受阻'}`, pal.fill);
@@ -5635,6 +5795,7 @@
 
                 document.getElementById('lobby-host-spec-wrap')?.classList.toggle('hidden', !this.isHost);
                 document.getElementById('btn-lobby-add-bot')?.classList.toggle('hidden', !this.isHost || activeMembers.length >= 6);
+                document.getElementById('btn-lobby-import-save')?.classList.toggle('hidden', !this.isHost);
                 const startBtn = document.getElementById('btn-lobby-start');
                 if (startBtn) {
                     startBtn.classList.toggle('hidden', !this.isHost);
@@ -6005,7 +6166,10 @@
 
                     let heroReportHtml = '';
                     if (deployedHero) {
-                        const survProb = calcHeroSurviveProb(atkSum, defSum);
+                        const baseSurvProb = calcHeroSurviveProb(atkSum, defSum);
+                        const isEliteFirst = !!(deployedHero.eliteFirstBattle && (deployedHero.battles || 0) === 0);
+                        const deathProb = isEliteFirst ? (1 - baseSurvProb) * 0.5 : (1 - baseSurvProb);
+                        const survProb = 1 - deathProb;
                         const survived = Math.random() < survProb;
                         const probPct = Math.round(survProb * 100);
                         if (!survived) {
@@ -6014,11 +6178,12 @@
                             p.fallenHeroes.push(deployedHero);
                         }
                         const { becameLegend, report } = this.applyHeroCombatRecord(p, def, deployedHero, success, survived, atkSum, defSum);
+                        const eliteTag = isEliteFirst ? `<span class="inline-block px-1.5 py-0.5 rounded bg-cyan-400/25 text-cyan-200 text-[10px] font-black mr-1">🛡️ 精銳首戰減半</span>` : '';
                         const legendTag = becameLegend ? `<span class="inline-block px-1.5 py-0.5 rounded bg-yellow-400 text-slate-950 text-[10px] font-black mr-1">👑 晉升不死傳奇！</span>` : '';
                         const badge = survived
                             ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-200 text-[10px] font-black mr-1">💚 生還 (${probPct}%)</span>`
                             : `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-black mr-1">💀 陣亡 (生還率 ${probPct}%)</span>`;
-                        heroReportHtml = `<div class="mt-2 p-2.5 rounded-xl bg-slate-900/80 border ${this.isUndyingLegend(deployedHero) ? 'legend-gold' : 'border-white/15'} text-left text-xs font-bold text-amber-100 leading-relaxed">${legendTag}${badge}${report}</div>`;
+                        heroReportHtml = `<div class="mt-2 p-2.5 rounded-xl bg-slate-900/80 border ${this.isUndyingLegend(deployedHero) ? 'legend-gold' : 'border-white/15'} text-left text-xs font-bold text-amber-100 leading-relaxed">${eliteTag}${legendTag}${badge}${report}</div>`;
                     } else {
                         this.addNews('battle', success ? '⚔️' : '🛡️', `${p.avatar}${p.name} 進攻 ${def.avatar}${def.name}（${atkSum} vs ${defSum}）${success ? '奪地成功！' : '攻勢受阻'}`, PLAYER_PALETTE[p.colorIdx].fill);
                     }
