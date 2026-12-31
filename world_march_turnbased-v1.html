@@ -1,0 +1,2331 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>地球回合制爭霸戰 v3 · 方案B 全體素 3D 球體模型 (修正跨換日線與極地國界)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #030916; color: #f8fafc; font-family: "Noto Sans TC", "Inter", system-ui, sans-serif; user-select: none; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #gl-canvas, #ui-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #gl-canvas { z-index: 0; pointer-events: none; }
+  #ui-canvas { z-index: 1; touch-action: none; cursor: grab; }
+  #ui-canvas:active { cursor: grabbing; }
+
+  .hud { position: fixed; z-index: 10; pointer-events: none; }
+  .panel { pointer-events: auto; background: rgba(7, 15, 32, 0.88); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.30); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+  #top-bar { top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .title-box { padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+  .title-box h1 { font-size: 14px; font-weight: 900; color: #fde047; letter-spacing: 0.4px; }
+  .title-box .sub { font-size: 11px; color: #bae6fd; margin-top: 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc; white-space: nowrap; }
+  .controls { padding: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+  button { font: inherit; cursor: pointer; border: 1px solid rgba(255,255,255,0.22); background: rgba(30,41,59,0.92); color: #f8fafc; font-size: 11px; font-weight: 800; padding: 6px 10px; border-radius: 10px; transition: 0.12s; }
+  button:hover { background: rgba(51,65,85,0.95); border-color: rgba(250,204,21,0.65); }
+  button.active { background: #facc15; color: #0f172a; border-color: #fef08a; }
+
+  #bottom-bar { bottom: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  #info-box { padding: 8px 12px; font-size: 11px; line-height: 1.55; max-width: 440px; }
+  #info-box b { color: #fde047; }
+  #jump-bar { padding: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+  #faction-bar { display: flex; align-items: center; gap: 5px; padding: 5px 8px; }
+  .swatch { width: 22px; height: 22px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.35); cursor: pointer; padding: 0; }
+  .swatch.active { border-color: #ffffff; transform: scale(1.15); box-shadow: 0 0 8px rgba(255,255,255,0.7); }
+
+  #zoom-box { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 12; display: flex; flex-direction: column; gap: 5px; padding: 5px; }
+  #zoom-box button { width: 34px; height: 34px; padding: 0; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+
+  #loading { position: fixed; inset: 0; z-index: 50; background: rgba(3, 9, 22, 0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; }
+  #loading h2 { font-size: 18px; font-weight: 900; color: #fde047; }
+  #loading p { font-size: 12px; color: #bae6fd; max-width: 440px; line-height: 1.5; }
+  #load-actions { display: flex; gap: 8px; margin-top: 6px; }
+  #tooltip { position: fixed; z-index: 30; pointer-events: none; display: none; background: rgba(2,6,23,0.92); border: 1px solid rgba(250,204,21,0.7); border-radius: 12px; padding: 8px 10px; font-size: 11px; max-width: 260px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+  #tooltip .t-title { font-size: 13px; font-weight: 900; color: #fde047; }
+  #tooltip .t-sub { font-size: 10px; color: #7dd3fc; margin-top: 2px; }
+
+  #hud-top { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; pointer-events:none; }
+  .gpanel { pointer-events:auto; background:rgba(7,15,32,0.90); backdrop-filter:blur(10px); border:1px solid rgba(148,163,184,0.30); border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.45); }
+  .turn-box { padding:8px 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .turn-badge { font-size:13px; font-weight:900; padding:4px 10px; border-radius:999px; color:#0f172a; background:#fde047; }
+  .meta-txt { font-size:11px; color:#bae6fd; font-weight:700; }
+  .act-bar { padding:6px; display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .act-btn.selected { background:#38bdf8; color:#082f49; border-color:#bae6fd; }
+  .act-btn.danger { background:#e11d48; color:#fff; border-color:#fda4af; }
+  #hud-side { position:fixed; top:76px; right:10px; z-index:20; width:248px; max-height:calc(100vh - 190px); overflow:auto; padding:8px; pointer-events:auto; }
+  .lb-row { display:flex; justify-content:space-between; align-items:center; padding:5px 7px; border-radius:8px; margin-bottom:4px; background:rgba(15,23,42,0.72); font-size:11px; border-left:4px solid #64748b; }
+  .lb-row.active-turn { background:rgba(250,204,21,0.16); outline:1px solid rgba(250,204,21,0.65); }
+  .proj-item { font-size:10px; padding:5px 7px; border-radius:8px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); margin-bottom:4px; color:#e0f2fe; }
+  #hud-bottom { position:fixed; bottom:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:8px; pointer-events:none; }
+  #news-box { width:360px; max-width:100%; max-height:110px; overflow:auto; padding:8px 10px; font-size:11px; line-height:1.45; }
+  .modal-backdrop { position:fixed; inset:0; z-index:60; background:rgba(2,6,23,0.82); display:none; align-items:center; justify-content:center; padding:16px; }
+  .modal-backdrop.open { display:flex; }
+  .modal-card { width:min(540px,100%); max-height:86vh; overflow:auto; padding:18px; border-radius:16px; background:#0b162d; border:1px solid rgba(250,204,21,0.55); box-shadow:0 20px 50px rgba(0,0,0,0.7); }
+  .modal-card h3 { font-size:16px; font-weight:900; color:#fde047; margin-bottom:10px; }
+  .modal-card p, .modal-card li { font-size:12px; color:#e2e8f0; line-height:1.6; margin-bottom:6px; }
+  .dice-grid { display:flex; gap:12px; justify-content:center; margin:12px 0; }
+  .die { width:46px; height:46px; border-radius:10px; background:#f8fafc; color:#0f172a; font-size:22px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+  .toast-wrap { position:fixed; top:74px; left:50%; transform:translateX(-50%); z-index:70; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+  .toast { background:rgba(2,6,23,0.94); border:1px solid #fde047; color:#fef08a; padding:7px 14px; border-radius:999px; font-size:12px; font-weight:800; box-shadow:0 8px 24px rgba(0,0,0,0.5); }
+  @media (max-width:768px) { #hud-side { display:none; } #news-box { width:100%; max-height:74px; } }
+
+</style>
+</head>
+<body>
+<div id="loading">
+  <div style="font-size:44px">🌍</div>
+  <h2>正在載入 World Atlas 110m 並建構方案B全體素球體…</h2>
+  <p id="load-status">正在連線下載全球 177 國國界數據（約 100 KB）…</p>
+  <div id="load-actions">
+    <button id="btn-offline-now" style="display:none; background:#38bdf8; color:#082f49; border-color:#7dd3fc;" onclick="window.globeApp && window.globeApp.useOfflineFallbackNow()">⚡ 改用內置離線地球立即開始</button>
+    <button id="btn-retry-cdn" style="display:none;" onclick="window.globeApp && window.globeApp.retryCdnLoad()">🔄 重新載入 World Atlas</button>
+  </div>
+</div>
+
+<div id="stage">
+  <canvas id="gl-canvas"></canvas>
+  <canvas id="ui-canvas"></canvas>
+</div>
+
+<div id="tooltip">
+  <div class="t-title" id="tt-title"></div>
+  <div class="t-sub" id="tt-sub"></div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<div id="hud-top">
+  <div class="gpanel turn-box">
+    <span class="turn-badge" id="turn-badge">第 1/15 輪 · 準備中</span>
+    <span class="meta-txt" id="ap-txt">AP: 3/3</span>
+    <span class="meta-txt" id="bridge-lim-txt">本輪建橋: 0/1</span>
+    <span class="pill" id="src-pill">載入中</span>
+    <span class="pill" id="fps-pill">-- FPS</span>
+  </div>
+  <div class="gpanel act-bar">
+    <button class="act-btn selected" id="act-claim" onclick="worldGame.setAction('claim')">🏴 宣告</button>
+    <button class="act-btn" id="act-wall" onclick="worldGame.setAction('wall')">🧱 築牆</button>
+    <button class="act-btn" id="act-bridge" onclick="worldGame.setAction('bridge')">🌉 建橋 (≤32/33–48)</button>
+    <button class="act-btn" id="btn-mode" class="active" onclick="worldGame.toggleViewMode()">🧊 3D球</button>
+    <button class="act-btn" id="btn-borders" onclick="worldGame.toggleBorders()">🗺️ 國界</button>
+    <button class="act-btn" id="btn-names" onclick="worldGame.toggleCountryNames()">🏷️ 國名</button>
+    <button onclick="worldGame.openRulesModal()">📜 跨洋橋規</button>
+    <button onclick="worldGame.openSetupModal()">⚙️ 新局(6人)</button>
+    <button class="act-btn danger" onclick="worldGame.endTurn()">⏭️ 結束回合</button>
+  </div>
+</div>
+
+<div id="hud-side" class="gpanel">
+  <div style="font-size:12px; font-weight:900; color:#fde047; margin-bottom:6px;">🏆 勢力排行（6人推薦）</div>
+  <div id="lb-list"></div>
+  <div style="font-size:11px; font-weight:900; color:#7dd3fc; margin:8px 0 4px;">🚧 施工中超長橋（2回合·各1AP）</div>
+  <div id="proj-list"><div style="font-size:10px; color:#94a3b8;">暫無施工中跨洋橋</div></div>
+</div>
+
+<div id="hud-bottom">
+  <div class="gpanel" id="news-box">
+    <div style="font-weight:900; color:#fde047; margin-bottom:3px;">📰 全球戰報</div>
+    <div id="news-list"></div>
+  </div>
+  <div class="gpanel" style="padding:7px 11px; font-size:11px; max-width:460px;">
+    <div id="bridge-hint" style="color:#fef08a; font-weight:800;">左鍵拖曳轉球 · 點擊陸地宣告（跨換日線互通）</div>
+    <div id="hover-readout" style="color:#7dd3fc; margin-top:2px;">游標：載入中…</div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="dice-modal">
+  <div class="modal-card" style="text-align:center;">
+    <h3 id="dice-title">⚔️ 跨國攻防擲骰（2d6 vs 2d6）</h3>
+    <p id="dice-desc"></p>
+    <div class="dice-grid">
+      <div><div style="font-size:11px;color:#fda4af;">攻方</div><div class="die" id="d-atk">-</div></div>
+      <div><div style="font-size:11px;color:#93c5fd;">守方</div><div class="die" id="d-def">-</div></div>
+    </div>
+    <p id="dice-result" style="font-weight:900; color:#fde047;"></p>
+    <div style="display:flex; gap:8px; justify-content:center; margin-top:10px;">
+      <button id="btn-roll" onclick="worldGame.rollCombatDice()">🎲 擲骰！</button>
+      <button id="btn-dice-ok" style="display:none;" onclick="worldGame.closeDiceModal()">確定</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="rules-modal">
+  <div class="modal-card">
+    <h3>📜 地球版跨海建橋與 4 條護欄規則</h3>
+    <ul>
+      <li><b>一般橋樑（≤ 32 格）</b>：1 回合完工，消耗 <b>1 AP</b>。已取消原版 4 格禁橋半徑，細島可直插登陸。</li>
+      <li><b>超長跨洋橋（33–48 格，如非 ↔ 南美）</b>：<b>兩回合建築，兩回合各花 1 AP</b>（開工扣 1 AP、第 2 回合完工再扣 1 AP）。</li>
+      <li><b>護欄 1（施工可中斷）</b>：施工期間若起點岸邊易手或被圍攻，工程會自動中斷作廢（可手動取消退回 1 AP）。</li>
+      <li><b>護欄 2（橋頭堡收地）</b>：大陸／大島（&gt;20 格）橋頭堡只鋪無主地、<b>不奪地標</b>；僅 ≤20 格迷你小島（如台灣）可順手收服<b>無主</b>地標（永不搶敵方地標）。</li>
+      <li><b>護欄 3（防連環跳島）</b>：每回合最多建 <b>1 座橋</b>；橋頭堡與免費橋佔領<b>不派發免費獎勵</b>。</li>
+      <li><b>護欄 4（AI 風險與孤島）</b>：電腦會折算超長橋斷橋風險；凱爾蓋朗群島設為不可佔領孤島。</li>
+    </ul>
+    <div style="text-align:right; margin-top:12px;"><button onclick="worldGame.closeRulesModal()">明白</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="setup-modal">
+  <div class="modal-card">
+    <h3>⚙️ 開啟新局（建議 6 名勢力）</h3>
+    <p>玩家人數：<select id="sel-players" style="background:#1e293b;color:#fff;padding:4px 8px;border-radius:8px;">
+      <option value="2">2 人</option><option value="4">4 人</option><option value="6" selected>6 人（推薦）</option><option value="8">8 人</option>
+    </select>
+    　回合上限：<select id="sel-rounds" style="background:#1e293b;color:#fff;padding:4px 8px;border-radius:8px;">
+      <option value="10">10 輪</option><option value="15" selected>15 輪</option><option value="20">20 輪</option>
+    </select></p>
+    <p style="color:#94a3b8; font-size:11px;">Slot 1 為人類玩家，其餘為電腦 AI；開局自動避開凱爾蓋朗群島。</p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+      <button onclick="document.getElementById('setup-modal').classList.remove('open')">取消</button>
+      <button class="active" onclick="worldGame.startNewGameFromModal()">🚀 開始新局</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="gameover-modal">
+  <div class="modal-card" style="text-align:center;">
+    <h3>🏁 全球爭霸結算</h3>
+    <div id="gameover-summary" style="margin:12px 0;"></div>
+    <button class="active" onclick="document.getElementById('gameover-modal').classList.remove('open'); worldGame.openSetupModal();">再戰一局</button>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. 全球網格常數（540×270 = 145,800 格 ≈ 香港版 200×144 的 5.06 倍）
+// ============================================================================
+const GRID_W = 540;
+const GRID_H = 270;
+const OFF_SCALE = 2;              // 1080×540 銳利 8-BIT 貼圖
+const OFF_W = GRID_W * OFF_SCALE;
+const OFF_H = GRID_H * OFF_SCALE;
+const R_EARTH = 100.0;
+const STEP_H = 0.62;              // 每階體素山脈高度（球面法向凸出）
+const MAX_ELEV_LVL = 10;
+
+const PALETTE = ['#ef4444', '#f97316', '#10b981', '#38bdf8', '#c084fc', '#fde047'];
+const PALETTE_RGB = PALETTE.map(h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]);
+const IS_LE = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+function packRGBA(r, g, b, a = 255) {
+  return IS_LE
+    ? (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0
+    : (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255)) >>> 0;
+}
+function blendRGB(a, b, t) {
+  const inv = 1 - t;
+  return [Math.round(a[0]*inv + b[0]*t), Math.round(a[1]*inv + b[1]*t), Math.round(a[2]*inv + b[2]*t)];
+}
+
+function lonLatToGrid(lon, lat) {
+  let gx = Math.floor(((lon + 180) / 360) * GRID_W) % GRID_W;
+  if (gx < 0) gx += GRID_W;
+  const gy = Math.max(0, Math.min(GRID_H - 1, Math.floor(((90 - lat) / 180) * GRID_H)));
+  return { gx, gy };
+}
+function gridToLonLat(gx, gy) {
+  const lon = ((gx + 0.5) / GRID_W) * 360 - 180;
+  const lat = 90 - ((gy + 0.5) / GRID_H) * 180;
+  return { lon, lat };
+}
+function lonLatRadToVec3(lonRad, latRad, r) {
+  const cl = Math.cos(latRad), sl = Math.sin(latRad);
+  return [r * cl * Math.sin(lonRad), r * sl, r * cl * Math.cos(lonRad)];
+}
+
+// ============================================================================
+// 2. 常見國家繁中譯名表 ＋ 35 座山脈高原 ＋ 48 座世界首都/名勝 ＋ 離線後備大洲輪廓
+// ============================================================================
+const COUNTRY_ZH = {
+  '156':'中國','344':'香港','158':'台灣','392':'日本','410':'南韓','408':'北韓','496':'蒙古',
+  '704':'越南','764':'泰國','104':'緬甸','458':'馬來西亞','360':'印尼','608':'菲律賓','116':'柬埔寨','418':'老撾',
+  '356':'印度','586':'巴基斯坦','050':'孟加拉','144':'斯里蘭卡','524':'尼泊爾','004':'阿富汗','398':'哈薩克','860':'烏茲別克',
+  '643':'俄羅斯','804':'烏克蘭','112':'白俄羅斯','616':'波蘭','276':'德國','250':'法國','826':'英國','372':'愛爾蘭',
+  '724':'西班牙','620':'葡萄牙','380':'意大利','756':'瑞士','040':'奧地利','528':'荷蘭','056':'比利時','203':'捷克',
+  '752':'瑞典','578':'挪威','246':'芬蘭','208':'丹麥','352':'冰島','300':'希臘','792':'土耳其','642':'羅馬尼亞',
+  '682':'沙特阿拉伯','784':'阿聯酋','364':'伊朗','368':'伊拉克','376':'以色列','400':'約旦','887':'也門','512':'阿曼',
+  '818':'埃及','504':'摩洛哥','012':'阿爾及利亞','434':'利比亞','729':'蘇丹','231':'埃塞俄比亞','404':'肯尼亞',
+  '834':'坦桑尼亞','566':'尼日利亞','180':'剛果(金)','024':'安哥拉','710':'南非','450':'馬達加斯加','516':'納米比亞',
+  '840':'美國','124':'加拿大','484':'墨西哥','304':'格陵蘭','192':'古巴','170':'哥倫比亞','862':'委內瑞拉',
+  '076':'巴西','604':'秘魯','068':'玻利維亞','152':'智利','032':'阿根廷','858':'烏拉圭','218':'厄瓜多爾',
+  '036':'澳洲','554':'新西蘭','598':'巴布亞新畿內亞','242':'斐濟','010':'南極洲'
+};
+
+const WORLD_MOUNTAINS = [
+  [86.9, 27.9, 8848, 8.5], [76.5, 35.8, 8611, 8.0], [92.0, 32.0, 5600, 14.0], [82.0, 35.0, 5200, 12.0],
+  [101.0, 30.5, 5800, 7.0], [72.5, 38.5, 6800, 7.5], [88.0, 48.0, 4200, 6.0], [138.7, 35.3, 3776, 3.2],
+  [121.0, 23.5, 3952, 2.5], [107.0, -7.2, 3400, 4.0], [137.0, -4.1, 4884, 4.5],
+  [45.0, 42.8, 5642, 5.0], [51.0, 35.8, 5600, 6.0], [42.0, 39.5, 4500, 6.0], [10.0, 46.5, 4808, 4.8],
+  [0.5, 42.7, 3404, 3.2], [9.0, 61.5, 2469, 4.5], [60.0, 60.0, 1900, 6.0], [160.0, 56.0, 4750, 5.0],
+  [37.3, -3.1, 5895, 5.5], [39.0, 9.5, 4550, 6.5], [-7.5, 31.2, 4167, 5.5], [29.0, -29.2, 3482, 4.5],
+  [-151.0, 63.1, 6190, 7.5], [-116.0, 52.0, 3954, 8.0], [-107.0, 40.0, 4400, 10.0], [-119.0, 37.0, 4421, 6.5],
+  [-98.6, 19.0, 5636, 5.5], [-78.5, -1.5, 6263, 6.0], [-70.5, -16.5, 6542, 8.5], [-70.0, -32.6, 6961, 8.5],
+  [-73.0, -47.0, 4058, 5.5], [-43.0, 72.0, 3200, 10.0], [148.3, -36.4, 2228, 4.5], [170.1, -43.6, 3724, 3.5]
+];
+
+const WORLD_LANDMARKS = [
+  { icon:'🚋', zh:'香港·太平山頂', en:'Hong Kong', lon:114.17, lat:22.28, m:'tower', pts:3 },
+  { icon:'🏯', zh:'北京·萬里長城', en:'Beijing', lon:116.40, lat:39.90, m:'wall', pts:2 },
+  { icon:'🗼', zh:'上海·東方明珠', en:'Shanghai', lon:121.47, lat:31.23, m:'spire', pts:2 },
+  { icon:'🏢', zh:'台北·101大樓', en:'Taipei', lon:121.56, lat:25.03, m:'spire', pts:3 },
+  { icon:'🗻', zh:'東京·富士山', en:'Tokyo / Mt. Fuji', lon:139.69, lat:35.68, m:'fuji', pts:3 },
+  { icon:'🏮', zh:'首爾·南山塔', en:'Seoul', lon:126.98, lat:37.56, m:'spire', pts:2 },
+  { icon:'🛕', zh:'曼谷·大皇宮', en:'Bangkok', lon:100.50, lat:13.75, m:'temple', pts:2 },
+  { icon:'🦁', zh:'新加坡·濱海灣', en:'Singapore', lon:103.82, lat:1.35, m:'tower', pts:3 },
+  { icon:'🕌', zh:'阿格拉·泰姬陵', en:'Taj Mahal', lon:78.04, lat:27.17, m:'dome', pts:2 },
+  { icon:'🏔️', zh:'加德滿都·珠峰', en:'Everest', lon:86.92, lat:27.98, m:'fuji', pts:3 },
+  { icon:'🏙️', zh:'杜拜·哈里發塔', en:'Burj Khalifa', lon:55.27, lat:25.20, m:'spire', pts:2 },
+  { icon:'🕋', zh:'利雅得', en:'Riyadh', lon:46.67, lat:24.71, m:'tower', pts:2 },
+  { icon:'🕌', zh:'伊斯坦布爾', en:'Istanbul', lon:28.97, lat:41.01, m:'dome', pts:2 },
+  { icon:'🏛️', zh:'雅典·衛城', en:'Athens', lon:23.73, lat:37.98, m:'temple', pts:2 },
+  { icon:'🏟️', zh:'羅馬·鬥獸場', en:'Colosseum', lon:12.49, lat:41.89, m:'ring', pts:2 },
+  { icon:'🗼', zh:'巴黎·艾菲爾鐵塔', en:'Eiffel Tower', lon:2.35, lat:48.86, m:'eiffel', pts:2 },
+  { icon:'🕰️', zh:'倫敦·大笨鐘', en:'Big Ben', lon:-0.12, lat:51.50, m:'clock', pts:3 },
+  { icon:'🏰', zh:'馬德里', en:'Madrid', lon:-3.70, lat:40.42, m:'castle', pts:2 },
+  { icon:'🏛️', zh:'柏林·勃蘭登堡門', en:'Berlin', lon:13.40, lat:52.52, m:'temple', pts:2 },
+  { icon:'🏰', zh:'莫斯科·克里姆林宮', en:'Moscow', lon:37.62, lat:55.75, m:'dome', pts:2 },
+  { icon:'❄️', zh:'雷克雅未克', en:'Reykjavik', lon:-21.94, lat:64.15, m:'spire', pts:4 },
+  { icon:'⚓', zh:'斯德哥爾摩', en:'Stockholm', lon:18.07, lat:59.33, m:'clock', pts:2 },
+  { icon:'🔺', zh:'開羅·吉薩金字塔', en:'Pyramids', lon:31.13, lat:29.98, m:'pyramid', pts:2 },
+  { icon:'🕌', zh:'卡薩布蘭卡', en:'Casablanca', lon:-7.59, lat:33.57, m:'clock', pts:2 },
+  { icon:'🥁', zh:'拉各斯', en:'Lagos', lon:3.38, lat:6.52, m:'tower', pts:2 },
+  { icon:'🦁', zh:'內羅畢·乞力馬扎羅', en:'Nairobi', lon:36.82, lat:-1.29, m:'fuji', pts:2 },
+  { icon:'⛰️', zh:'開普敦·桌山', en:'Cape Town', lon:18.42, lat:-33.92, m:'wall', pts:3 },
+  { icon:'🌴', zh:'塔那那利佛', en:'Madagascar', lon:47.51, lat:-18.88, m:'temple', pts:4 },
+  { icon:'🗽', zh:'紐約·自由神像', en:'New York', lon:-74.00, lat:40.71, m:'liberty', pts:2 },
+  { icon:'🏛️', zh:'華盛頓·國會大廈', en:'Washington DC', lon:-77.04, lat:38.90, m:'dome', pts:2 },
+  { icon:'🌉', zh:'三藩市·金門大橋', en:'San Francisco', lon:-122.42, lat:37.77, m:'eiffel', pts:2 },
+  { icon:'🍁', zh:'多倫多·CN塔', en:'Toronto', lon:-79.38, lat:43.65, m:'spire', pts:2 },
+  { icon:'🏔️', zh:'安克雷奇', en:'Anchorage', lon:-149.90, lat:61.22, m:'fuji', pts:3 },
+  { icon:'🛕', zh:'墨西哥城·金字塔', en:'Mexico City', lon:-99.13, lat:19.43, m:'pyramid', pts:2 },
+  { icon:'🌺', zh:'夏威夷·檀香山', en:'Honolulu', lon:-157.86, lat:21.31, m:'fuji', pts:5 },
+  { icon:'🧊', zh:'努克·格陵蘭', en:'Nuuk', lon:-51.72, lat:64.18, m:'castle', pts:4 },
+  { icon:'⛰️', zh:'利馬·馬丘比丘', en:'Machu Picchu', lon:-72.54, lat:-13.16, m:'pyramid', pts:3 },
+  { icon:'✝️', zh:'里約·基督像', en:'Rio de Janeiro', lon:-43.21, lat:-22.95, m:'liberty', pts:2 },
+  { icon:'🏛️', zh:'布宜諾斯艾利斯', en:'Buenos Aires', lon:-58.38, lat:-34.60, m:'clock', pts:2 },
+  { icon:'🗿', zh:'聖地亞哥', en:'Santiago', lon:-70.66, lat:-33.45, m:'tower', pts:2 },
+  { icon:'🎭', zh:'悉尼·歌劇院', en:'Sydney Opera', lon:151.21, lat:-33.86, m:'opera', pts:3 },
+  { icon:'🪨', zh:'烏魯魯巨岩', en:'Uluru', lon:131.03, lat:-25.34, m:'wall', pts:3 },
+  { icon:'⛵', zh:'奧克蘭', en:'Auckland', lon:174.76, lat:-36.85, m:'spire', pts:4 },
+  { icon:'🌋', zh:'雅加達', en:'Jakarta', lon:106.85, lat:-6.20, m:'temple', pts:3 },
+  { icon:'🏝️', zh:'馬尼拉', en:'Manila', lon:120.98, lat:14.60, m:'castle', pts:3 },
+  { icon:'🚂', zh:'海參崴', en:'Vladivostok', lon:131.89, lat:43.12, m:'clock', pts:2 },
+  { icon:'❄️', zh:'雅庫茨克', en:'Yakutsk', lon:129.73, lat:62.03, m:'castle', pts:3 },
+  { icon:'🕌', zh:'阿斯塔納', en:'Astana', lon:71.43, lat:51.16, m:'dome', pts:2 }
+];
+
+// 離線後備主要國家／大洲多邊形（當無網絡或預覽沙盒封鎖 fetch 時自動啟用，保證 100% 即時顯示！）
+function getOfflineFallbackFeatures() {
+  const mk = (id, name, rings) => ({ id, name, polygons: rings.map(r => [r]) });
+  return [
+    mk('643','Russia',[[[28,60],[33,69],[60,70],[100,74],[145,72],[179,66],[168,60],[160,51],[140,54],[131,42],[120,52],[85,50],[60,52],[40,46],[32,52]]]),
+    mk('156','China',[[[74,39],[88,48],[105,42],[122,52],[134,48],[124,40],[121,31],[118,24],[110,20],[100,22],[92,28],[78,32]]]),
+    mk('356','India',[[[68,24],[75,34],[88,28],[96,27],[88,22],[80,12],[77,8],[72,20]]]),
+    mk('392','Japan',[[[130,31],[136,34],[141,36],[145,44],[140,42],[135,36],[129,33]]]),
+    mk('158','Taiwan',[[[120,22],[121.8,25.2],[122,22.5]]]),
+    mk('410','South Korea',[[[126,35],[129,35],[129,38],[126,38]]]),
+    mk('360','Indonesia',[[[95,5],[105,-6],[120,-8],[140,-6],[136,-2],[118,1],[104,0]]]),
+    mk('608','Philippines',[[[120,18],[125,14],[126,6],[121,8],[119,14]]]),
+    mk('764','Thailand',[[[98,20],[105,15],[103,10],[100,13],[98,15]]]),
+    mk('704','Vietnam',[[[103,22],[109,18],[109,11],[105,9],[104,16]]]),
+    mk('682','Saudi Arabia',[[[35,29],[48,29],[55,22],[44,13],[39,21]]]),
+    mk('364','Iran',[[[44,39],[60,36],[61,25],[50,29]]]),
+    mk('792','Turkey',[[[26,41],[44,41],[42,37],[27,36]]]),
+    mk('250','France',[[[-5,48],[2,51],[8,49],[7,44],[3,42],[-2,43]]]),
+    mk('276','Germany',[[[6,51],[10,54],[14,54],[14,48],[8,47]]]),
+    mk('826','United Kingdom',[[[-6,50],[1,51],[-1,58],[-6,57]]]),
+    mk('724','Spain',[[[-9,43],[3,42],[0,37],[-6,36],[-9,39]]]),
+    mk('380','Italy',[[[7,46],[13,46],[18,40],[15,37],[10,43]]]),
+    mk('616','Poland',[[[14,54],[23,54],[23,49],[15,50]]]),
+    mk('804','Ukraine',[[[23,51],[38,50],[36,45],[29,46],[23,48]]]),
+    mk('752','Sweden',[[[11,56],[19,60],[22,68],[16,67],[12,60]]]),
+    mk('578','Norway',[[[5,59],[12,65],[28,71],[22,68],[10,59]]]),
+    mk('352','Iceland',[[[-24,65],[-14,66],[-14,64],[-23,63.5]]]),
+    mk('818','Egypt',[[[25,31],[34,31],[36,22],[25,22]]]),
+    mk('012','Algeria',[[[-2,35],[10,36],[11,23],[2,20],[-8,27]]]),
+    mk('566','Nigeria',[[[3,13],[14,13],[12,5],[3,6]]]),
+    mk('231','Ethiopia',[[[34,14],[47,10],[42,4],[34,5]]]),
+    mk('180','DR Congo',[[[13,4],[30,4],[30,-12],[18,-10],[12,-5]]]),
+    mk('710','South Africa',[[[17,-28],[32,-26],[28,-33],[18,-34]]]),
+    mk('450','Madagascar',[[[44,-16],[50,-12],[49,-25],[44,-24]]]),
+    mk('124','Canada',[[[-140,68],[-95,72],[-62,62],[-60,46],[-82,42],[-125,49],[-135,58]]]),
+    mk('840','United States',[[[-125,49],[-82,43],[-67,45],[-75,35],[-81,25],[-97,26],[-117,32]],[[-166,64],[-141,69],[-141,60],[-156,57]]]),
+    mk('484','Mexico',[[[-117,32],[-97,26],[-87,21],[-92,15],[-106,20]]]),
+    mk('304','Greenland',[[[-52,60],[-20,70],[-20,82],[-65,80],[-58,68]]]),
+    mk('076','Brazil',[[[-70,2],[-50,4],[-35,-6],[-39,-18],[-53,-33],[-60,-20],[-72,-8]]]),
+    mk('032','Argentina',[[[-68,-22],[-56,-26],[-58,-38],[-68,-54],[-73,-45],[-70,-30]]]),
+    mk('604','Peru',[[[-81,-4],[-70,-4],[-69,-18],[-78,-14]]]),
+    mk('170','Colombia',[[[-78,10],[-67,6],[-70,-4],[-79,2]]]),
+    mk('036','Australia',[[[114,-22],[130,-12],[143,-11],[153,-28],[147,-38],[132,-32],[115,-34]]]),
+    mk('554','New Zealand',[[[166,-46],[174,-41],[178,-37],[173,-35],[170,-44]]]),
+    mk('010','Antarctica',[[[-179,-70],[-90,-72],[0,-69],[90,-68],[179,-71],[179,-89],[-179,-89]]])
+  ];
+}
+
+// ============================================================================
+// 3. 純 JS World Atlas 110m TopoJSON 解析與 540×270 高速掃描線柵格化
+// ============================================================================
+function decodeTopoJSON(topo) {
+  const sx = topo.transform ? topo.transform.scale[0] : 1;
+  const sy = topo.transform ? topo.transform.scale[1] : 1;
+  const tx = topo.transform ? topo.transform.translate[0] : 0;
+  const ty = topo.transform ? topo.transform.translate[1] : 0;
+  const decodedArcs = topo.arcs.map(arc => {
+    let x = 0, y = 0;
+    return arc.map(pt => {
+      x += pt[0]; y += pt[1];
+      return [x * sx + tx, y * sy + ty];
+    });
+  });
+  const stitchRing = (ringArcs) => {
+    const out = [];
+    for (let i = 0; i < ringArcs.length; i++) {
+      const idx = ringArcs[i];
+      const pts = idx < 0 ? decodedArcs[~idx].slice().reverse() : decodedArcs[idx];
+      if (!pts) continue;
+      for (let k = (i === 0 ? 0 : 1); k < pts.length; k++) out.push(pts[k]);
+    }
+    return out;
+  };
+  const geoms = (topo.objects && topo.objects.countries && topo.objects.countries.geometries) || [];
+  const features = [];
+  for (let i = 0; i < geoms.length; i++) {
+    const g = geoms[i];
+    if (!g || !g.arcs) continue;
+    const polygons = [];
+    if (g.type === 'Polygon') {
+      polygons.push(g.arcs.map(stitchRing));
+    } else if (g.type === 'MultiPolygon') {
+      for (let p = 0; p < g.arcs.length; p++) polygons.push(g.arcs[p].map(stitchRing));
+    }
+    features.push({ id: String(g.id ?? '').padStart(3, '0'), name: (g.properties && g.properties.name) || '', polygons });
+  }
+  return features;
+}
+
+function buildWorldFromFeatures(features) {
+  const totalCells = GRID_W * GRID_H;
+  const mask = new Uint8Array(totalCells);
+  const countryGrid = new Uint16Array(totalCells);
+  const elev = new Uint8Array(totalCells);
+  const elevM = new Uint16Array(totalCells);
+  const countries = [{ id: '000', en: 'Ocean', zh: '海洋', cells: 0, sx: 0, sy: 0 }];
+
+  for (let fi = 0; fi < features.length; fi++) {
+    const feat = features[fi];
+    const isAntarctica = (feat.id === '010' || feat.name === 'Antarctica');
+    const cid = countries.length;
+    countries.push({ id: feat.id, en: feat.name, zh: COUNTRY_ZH[feat.id] || feat.name || `Country ${cid}`, cells: 0, sx: 0, sy: 0, isIce: isAntarctica });
+
+    // 將跨越 ±180° 換日線（如斐濟、俄羅斯楚科奇、阿拉斯加阿留申）及環繞極地（南極洲）的球面多邊形連續展開，徹底消除橫貫地球的假橫線與假國界
+    const unwrapRing = (ring) => {
+      if (!ring || ring.length < 3) return { pts: [], delta: 0 };
+      const last = ring[ring.length - 1];
+      const n = (ring.length > 1 && Math.abs(ring[0][0] - last[0]) < 1e-6 && Math.abs(ring[0][1] - last[1]) < 1e-6)
+        ? ring.length - 1
+        : ring.length;
+      if (n < 3) return { pts: [], delta: 0 };
+      const pts = [[ring[0][0], ring[0][1]]];
+      let off = 0, prev = ring[0][0];
+      for (let k = 1; k < n; k++) {
+        const x = ring[k][0], y = ring[k][1];
+        const dx = x - prev;
+        if (dx > 180) off -= 360;
+        else if (dx < -180) off += 360;
+        pts.push([x + off, y]);
+        prev = x;
+      }
+      const dxClose = ring[0][0] - prev;
+      if (dxClose > 180) off -= 360;
+      else if (dxClose < -180) off += 360;
+      return { pts, delta: off };
+    };
+
+    for (let pi = 0; pi < feat.polygons.length; pi++) {
+      const rings = feat.polygons[pi];
+      const unwrapped = [];
+      let minLat = 90, maxLat = -90;
+      let outerMidX = 0;
+
+      for (let ri = 0; ri < rings.length; ri++) {
+        const { pts, delta } = unwrapRing(rings[ri]);
+        if (pts.length < 3) continue;
+        if (Math.abs(delta) > 180) {
+          // 環繞極點多邊形（如南極洲）：於南極點 (-90°) 或北極點 (+90°) 自動封口
+          let sumLat = 0;
+          for (let k = 0; k < pts.length; k++) sumLat += pts[k][1];
+          const poleLat = (sumLat / pts.length) < 0 ? -90 : 90;
+          const endX = pts[0][0] + delta;
+          pts.push([endX, pts[0][1]], [endX, poleLat], [pts[0][0], poleLat], [pts[0][0], pts[0][1]]);
+        } else {
+          pts.push([pts[0][0], pts[0][1]]);
+        }
+
+        // 若為內洞（如萊索托洞），對齊至外環經度週期
+        if (ri === 0) {
+          let lo = Infinity, hi = -Infinity;
+          for (let k = 0; k < pts.length; k++) { if (pts[k][0] < lo) lo = pts[k][0]; if (pts[k][0] > hi) hi = pts[k][0]; }
+          outerMidX = (lo + hi) * 0.5;
+        } else if (unwrapped.length > 0) {
+          let lo = Infinity, hi = -Infinity;
+          for (let k = 0; k < pts.length; k++) { if (pts[k][0] < lo) lo = pts[k][0]; if (pts[k][0] > hi) hi = pts[k][0]; }
+          const shift = Math.round((outerMidX - (lo + hi) * 0.5) / 360) * 360;
+          if (shift !== 0) {
+            for (let k = 0; k < pts.length; k++) pts[k][0] += shift;
+          }
+        }
+
+        for (let k = 0; k < pts.length; k++) {
+          const lat = pts[k][1];
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+        }
+        unwrapped.push(pts);
+      }
+
+      if (unwrapped.length === 0) continue;
+      const gyStart = Math.max(0, Math.floor(((90 - maxLat) / 180) * GRID_H));
+      const gyEnd = Math.min(GRID_H - 1, Math.ceil(((90 - minLat) / 180) * GRID_H));
+
+      for (let gy = gyStart; gy <= gyEnd; gy++) {
+        const lat = 90 - ((gy + 0.5) / GRID_H) * 180;
+        const xs = [];
+        for (let ri = 0; ri < unwrapped.length; ri++) {
+          const u = unwrapped[ri];
+          for (let k = 0; k < u.length - 1; k++) {
+            const y0 = u[k][1], y1 = u[k + 1][1];
+            if ((y0 > lat) !== (y1 > lat)) {
+              const x0 = u[k][0], x1 = u[k + 1][0];
+              xs.push(x0 + ((lat - y0) * (x1 - x0)) / (y1 - y0));
+            }
+          }
+        }
+        if (xs.length < 2) continue;
+        xs.sort((a, b) => a - b);
+        const row = gy * GRID_W;
+        for (let k = 0; k + 1 < xs.length; k += 2) {
+          let gx0 = Math.floor(((xs[k] + 180) / 360) * GRID_W);
+          let gx1 = Math.floor(((xs[k + 1] + 180) / 360) * GRID_W);
+          if (gx1 - gx0 >= GRID_W) { gx0 = 0; gx1 = GRID_W - 1; }
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const wx = ((gx % GRID_W) + GRID_W) % GRID_W;
+            const gi = row + wx;
+            mask[gi] = isAntarctica ? 2 : 1;
+            countryGrid[gi] = cid;
+          }
+        }
+      }
+    }
+  }
+
+  let totalLand = 0;
+  for (let y = 0; y < GRID_H; y++) {
+    const row = y * GRID_W;
+    for (let x = 0; x < GRID_W; x++) {
+      const gi = row + x;
+      const m = mask[gi];
+      if (m === 0) continue;
+      if (m === 1) totalLand++;
+      const c = countries[countryGrid[gi]];
+      if (c) {
+        c.cells++;
+        const xAdj = (c.id === '643' && x < 120) ? (x + GRID_W) : x;
+        c.sx += xAdj; c.sy += y;
+      }
+    }
+  }
+  const countryLabels = [];
+  for (let i = 1; i < countries.length; i++) {
+    const c = countries[i];
+    if (c.cells < 18) continue;
+    countryLabels.push({ cid: i, zh: c.zh, en: c.en, gx: Math.round(c.sx / c.cells) % GRID_W, gy: Math.round(c.sy / c.cells), cells: c.cells });
+  }
+  countryLabels.sort((a, b) => b.cells - a.cells);
+
+  for (let y = 0; y < GRID_H; y++) {
+    const lat = 90 - ((y + 0.5) / GRID_H) * 180;
+    const row = y * GRID_W;
+    for (let x = 0; x < GRID_W; x++) {
+      const gi = row + x;
+      if (mask[gi] === 0) continue;
+      if (mask[gi] === 2) { elev[gi] = 2; elevM[gi] = 1600; continue; }
+      const lon = ((x + 0.5) / GRID_W) * 360 - 180;
+      let mH = 140;
+      for (let k = 0; k < WORLD_MOUNTAINS.length; k++) {
+        const pk = WORLD_MOUNTAINS[k];
+        let dLon = Math.abs(lon - pk[0]);
+        if (dLon > 180) dLon = 360 - dLon;
+        const dLat = lat - pk[1];
+        const rad = pk[3];
+        const d2 = dLon * dLon * 0.72 + dLat * dLat;
+        if (d2 < rad * rad * 3.8) {
+          const s = rad * 0.62;
+          const v = pk[2] * Math.exp(-d2 / (2 * s * s));
+          if (v > mH) mH = v;
+        }
+      }
+      const bump = 120 * Math.abs(Math.sin(lon * 0.14) * Math.cos(lat * 0.18));
+      const hM = Math.min(8848, Math.round(mH + bump));
+      elevM[gi] = hM;
+      let lvl = 1;
+      if (hM >= 600) {
+        lvl = 2 + Math.round(Math.pow(Math.min(1, (hM - 600) / 6200), 0.78) * (MAX_ELEV_LVL - 2));
+      }
+      elev[gi] = Math.max(1, Math.min(MAX_ELEV_LVL, lvl));
+    }
+  }
+
+  const landmarks = WORLD_LANDMARKS.map(lm => {
+    let { gx, gy } = lonLatToGrid(lm.lon, lm.lat);
+    if (mask[gy * GRID_W + gx] !== 1) {
+      let best = null, bestD = 999;
+      for (let r = 1; r <= 8 && !best; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          const ny = gy + dy;
+          if (ny < 0 || ny >= GRID_H) continue;
+          for (let dx = -r; dx <= r; dx++) {
+            const nx = (gx + dx + GRID_W) % GRID_W;
+            if (mask[ny * GRID_W + nx] === 1) {
+              const d = dx*dx + dy*dy;
+              if (d < bestD) { bestD = d; best = { gx: nx, gy: ny }; }
+            }
+          }
+        }
+      }
+      if (best) { gx = best.gx; gy = best.gy; }
+    }
+    const gi = gy * GRID_W + gx;
+    const cObj = countries[countryGrid[gi]];
+    return { ...lm, gx, gy, gi, countryZh: cObj ? cObj.zh : '' };
+  });
+
+  return { mask, countryGrid, elev, elevM, countries, countryLabels, landmarks, totalLand };
+}
+
+// ============================================================================
+// 4. 方案 B：純原生 WebGL 全體素 3D 球體地球引擎（已修正 WebGL1 NPOT 貼圖＋高精度法向量）
+// ============================================================================
+class VoxelGlobeEngine {
+  constructor(canvas, world) {
+    this.canvas = canvas;
+    this.world = world;
+    this.ready = false;
+    this.errorMsg = '';
+    this.mvp = new Float32Array(16);
+    this.invMvp = new Float32Array(16);
+    this.eye = [0, 0, 320];
+    this.oceanVerts = 0;
+    this.landVerts = 0;
+    this.monumentVerts = 0;
+
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true })
+            || canvas.getContext('experimental-webgl', { antialias: true, alpha: false, depth: true });
+    if (!gl) { this.errorMsg = '瀏覽器未啟用 WebGL'; return; }
+    this.gl = gl;
+
+    const vsSrc = `
+      precision highp float;
+      attribute vec3 aPos;
+      attribute vec2 aUV;
+      attribute float aShade;
+      attribute vec4 aColor;
+      uniform mat4 uMVP;
+      varying vec2 vUV;
+      varying float vShade;
+      varying vec4 vColor;
+      varying vec3 vNorm;
+      varying float vRadius;
+      void main() {
+        vUV = aUV;
+        vShade = aShade;
+        vColor = aColor;
+        vRadius = length(aPos);
+        vNorm = aPos / max(0.001, vRadius);
+        gl_Position = uMVP * vec4(aPos, 1.0);
+      }`;
+    const fsSrc = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      uniform sampler2D uTex;
+      uniform vec3 uLightDir;
+      uniform vec3 uEyeDir;
+      uniform float uTime;
+      varying vec2 vUV;
+      varying float vShade;
+      varying vec4 vColor;
+      varying vec3 vNorm;
+      varying float vRadius;
+      void main() {
+        vec3 n = normalize(vNorm);
+        float ndl = max(0.0, dot(n, uLightDir));
+        float globeLight = 0.64 + 0.42 * ndl;
+        float rim = pow(1.0 - max(0.0, dot(n, uEyeDir)), 2.6);
+        vec3 atmo = vec3(0.10, 0.34, 0.68) * rim * 0.55;
+        if (vUV.x >= 0.0) {
+          vec3 rgb = texture2D(uTex, vUV).rgb;
+          if (vRadius < 100.18) {
+            float w = sin(n.x * 55.0 + n.z * 55.0 + uTime * 1.8) * cos(n.y * 70.0 - uTime * 1.1);
+            rgb += vec3(0.016, 0.036, 0.058) * step(0.45, w);
+          } else {
+            float hFrac = clamp((vRadius - 100.0) / 6.2, 0.0, 1.0);
+            rgb *= (0.97 + hFrac * 0.16);
+          }
+          gl_FragColor = vec4(clamp(rgb * vShade * globeLight + atmo, 0.0, 1.0), 1.0);
+        } else {
+          gl_FragColor = vec4(clamp(vColor.rgb * vShade * globeLight, 0.0, 1.0), vColor.a);
+        }
+      }`;
+
+    const mk = (t, s) => {
+      const sh = gl.createShader(t);
+      gl.shaderSource(sh, s);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        this.errorMsg = 'Shader 編譯錯誤: ' + gl.getShaderInfoLog(sh);
+        console.error(this.errorMsg);
+        return null;
+      }
+      return sh;
+    };
+    const vs = mk(gl.VERTEX_SHADER, vsSrc);
+    const fs = mk(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return;
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      this.errorMsg = 'Shader 連結錯誤: ' + gl.getProgramInfoLog(prog);
+      console.error(this.errorMsg);
+      return;
+    }
+    this.prog = prog;
+    gl.useProgram(prog);
+
+    this.locPos = gl.getAttribLocation(prog, 'aPos');
+    this.locUV = gl.getAttribLocation(prog, 'aUV');
+    this.locShade = gl.getAttribLocation(prog, 'aShade');
+    this.locColor = gl.getAttribLocation(prog, 'aColor');
+    this.uMVP = gl.getUniformLocation(prog, 'uMVP');
+    this.uLightDir = gl.getUniformLocation(prog, 'uLightDir');
+    this.uEyeDir = gl.getUniformLocation(prog, 'uEyeDir');
+    this.uTime = gl.getUniformLocation(prog, 'uTime');
+    this.uTex = gl.getUniformLocation(prog, 'uTex');
+
+    // 關鍵修正：WebGL 1 非 2 的次方貼圖 (1080×540) 必須雙向設定 CLAMP_TO_EDGE，否則整顆球會變純黑！
+    this.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+    this.oceanBuf = gl.createBuffer();
+    this.landBuf = gl.createBuffer();
+    this.monumentBuf = gl.createBuffer();
+
+    this._buildOceanSphere();
+    this._buildVoxelLandSphere();
+    this.rebuildMonuments(null);
+    this.ready = true;
+  }
+
+  _buildOceanSphere() {
+    const gl = this.gl;
+    const segU = 96, segV = 48;
+    const out = new Float32Array(segU * segV * 6 * 10);
+    let o = 0;
+    const put = (p, u, v) => {
+      out[o++]=p[0]; out[o++]=p[1]; out[o++]=p[2];
+      out[o++]=u; out[o++]=v; out[o++]=1.0;
+      out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+    };
+    for (let j = 0; j < segV; j++) {
+      const v0 = j / segV, v1 = (j + 1) / segV;
+      const lat0 = (0.5 - v0) * Math.PI, lat1 = (0.5 - v1) * Math.PI;
+      for (let i = 0; i < segU; i++) {
+        const u0 = i / segU, u1 = (i + 1) / segU;
+        const lon0 = u0 * Math.PI * 2 - Math.PI, lon1 = u1 * Math.PI * 2 - Math.PI;
+        const p00 = lonLatRadToVec3(lon0, lat0, R_EARTH);
+        const p10 = lonLatRadToVec3(lon1, lat0, R_EARTH);
+        const p11 = lonLatRadToVec3(lon1, lat1, R_EARTH);
+        const p01 = lonLatRadToVec3(lon0, lat1, R_EARTH);
+        put(p00, u0, v0); put(p10, u1, v0); put(p11, u1, v1);
+        put(p00, u0, v0); put(p11, u1, v1); put(p01, u0, v1);
+      }
+    }
+    this.oceanVerts = o / 10;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.oceanBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
+  }
+
+  _buildVoxelLandSphere() {
+    const gl = this.gl;
+    const elev = this.world.elev;
+
+    let quadCount = 0;
+    for (let y = 0; y < GRID_H; y++) {
+      const row = y * GRID_W;
+      for (let x = 0; x < GRID_W; x++) {
+        const h = elev[row + x];
+        if (h === 0) continue;
+        quadCount++;
+        const xE = (x + 1) % GRID_W, xW = (x + GRID_W - 1) % GRID_W;
+        if (h > elev[row + xE]) quadCount++;
+        if (h > elev[row + xW]) quadCount++;
+        if (h > (y > 0 ? elev[row - GRID_W + x] : 0)) quadCount++;
+        if (h > (y + 1 < GRID_H ? elev[row + GRID_W + x] : 0)) quadCount++;
+      }
+    }
+
+    const out = new Float32Array(quadCount * 6 * 10);
+    let o = 0;
+    const pushQuad = (a, b, c, d, u0, v0, u1, v1, sh) => {
+      out[o++]=a[0]; out[o++]=a[1]; out[o++]=a[2]; out[o++]=u0; out[o++]=v0; out[o++]=sh; out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+      out[o++]=b[0]; out[o++]=b[1]; out[o++]=b[2]; out[o++]=u1; out[o++]=v0; out[o++]=sh; out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+      out[o++]=c[0]; out[o++]=c[1]; out[o++]=c[2]; out[o++]=u1; out[o++]=v1; out[o++]=sh; out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+      out[o++]=a[0]; out[o++]=a[1]; out[o++]=a[2]; out[o++]=u0; out[o++]=v0; out[o++]=sh; out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+      out[o++]=c[0]; out[o++]=c[1]; out[o++]=c[2]; out[o++]=u1; out[o++]=v1; out[o++]=sh; out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+      out[o++]=d[0]; out[o++]=d[1]; out[o++]=d[2]; out[o++]=u0; out[o++]=v1; out[o++]=sh; out[o++]=1; out[o++]=1; out[o++]=1; out[o++]=1;
+    };
+
+    const invW = 1 / GRID_W, invH = 1 / GRID_H;
+    const cosLat = new Float32Array(GRID_H + 1), sinLat = new Float32Array(GRID_H + 1);
+    for (let y = 0; y <= GRID_H; y++) {
+      const lat = (0.5 - y / GRID_H) * Math.PI;
+      cosLat[y] = Math.cos(lat); sinLat[y] = Math.sin(lat);
+    }
+    const cosLon = new Float32Array(GRID_W + 1), sinLon = new Float32Array(GRID_W + 1);
+    for (let x = 0; x <= GRID_W; x++) {
+      const lon = (x / GRID_W) * Math.PI * 2 - Math.PI;
+      cosLon[x] = Math.cos(lon); sinLon[x] = Math.sin(lon);
+    }
+    const pt = (xe, ye, r) => [r * cosLat[ye] * sinLon[xe], r * sinLat[ye], r * cosLat[ye] * cosLon[xe]];
+
+    for (let y = 0; y < GRID_H; y++) {
+      const row = y * GRID_W;
+      const v0 = y * invH, v1 = (y + 1) * invH, vc = (y + 0.5) * invH;
+      for (let x = 0; x < GRID_W; x++) {
+        const h = elev[row + x];
+        if (h === 0) continue;
+        const rTop = R_EARTH + h * STEP_H;
+        const u0 = x * invW, u1 = (x + 1) * invW, uc = (x + 0.5) * invW;
+        const t00 = pt(x, y, rTop), t10 = pt(x + 1, y, rTop), t11 = pt(x + 1, y + 1, rTop), t01 = pt(x, y + 1, rTop);
+        pushQuad(t00, t10, t11, t01, u0, v0, u1, v1, 1.03);
+
+        const hE = elev[row + ((x + 1) % GRID_W)];
+        if (h > hE) {
+          const rB = R_EARTH + hE * STEP_H;
+          pushQuad(pt(x + 1, y + 1, rB), pt(x + 1, y, rB), t10, t11, uc, vc, uc, vc, 0.80);
+        }
+        const hW = elev[row + ((x + GRID_W - 1) % GRID_W)];
+        if (h > hW) {
+          const rB = R_EARTH + hW * STEP_H;
+          pushQuad(pt(x, y, rB), pt(x, y + 1, rB), t01, t00, uc, vc, uc, vc, 0.68);
+        }
+        const hN = y > 0 ? elev[row - GRID_W + x] : 0;
+        if (h > hN) {
+          const rB = R_EARTH + hN * STEP_H;
+          pushQuad(pt(x + 1, y, rB), pt(x, y, rB), t00, t10, uc, vc, uc, vc, 0.62);
+        }
+        const hS = y + 1 < GRID_H ? elev[row + GRID_W + x] : 0;
+        if (h > hS) {
+          const rB = R_EARTH + hS * STEP_H;
+          pushQuad(pt(x, y + 1, rB), pt(x + 1, y + 1, rB), t11, t01, uc, vc, uc, vc, 0.86);
+        }
+      }
+    }
+
+    this.landVerts = o / 10;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.landBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
+  }
+
+  rebuildMonuments(ownerGrid) {
+    const gl = this.gl;
+    const verts = [];
+    const pushQuad = (a, b, c, d, sh, r, g, bl) => {
+      verts.push(
+        a[0],a[1],a[2], -1,-1, sh, r,g,bl,1,
+        b[0],b[1],b[2], -1,-1, sh, r,g,bl,1,
+        c[0],c[1],c[2], -1,-1, sh, r,g,bl,1,
+        a[0],a[1],a[2], -1,-1, sh, r,g,bl,1,
+        c[0],c[1],c[2], -1,-1, sh, r,g,bl,1,
+        d[0],d[1],d[2], -1,-1, sh, r,g,bl,1
+      );
+    };
+
+    const lms = this.world.landmarks;
+    for (let i = 0; i < lms.length; i++) {
+      const lm = lms[i];
+      const hLvl = this.world.elev[lm.gi] || 1;
+      const baseR = R_EARTH + hLvl * STEP_H + 0.05;
+      const { lon, lat } = gridToLonLat(lm.gx, lm.gy);
+      const lonR = lon * Math.PI / 180, latR = lat * Math.PI / 180;
+      const cl = Math.cos(latR), sl = Math.sin(latR), sL = Math.sin(lonR), cL = Math.cos(lonR);
+
+      const up = [cl * sL, sl, cl * cL];
+      const east = [cL, 0, -sL];
+      const south = [sl * sL, -cl, sl * cL];
+      const origin = [up[0] * baseR, up[1] * baseR, up[2] * baseR];
+      const S = 1.12;
+      const toW = (dx, dy, dz) => [
+        origin[0] + (east[0]*dx + up[0]*dy + south[0]*dz) * S,
+        origin[1] + (east[1]*dx + up[1]*dy + south[1]*dz) * S,
+        origin[2] + (east[2]*dx + up[2]*dy + south[2]*dz) * S
+      ];
+      const box = (x0, y0, z0, x1, y1, z1, r, g, b) => {
+        const p000=toW(x0,y0,z0), p100=toW(x1,y0,z0), p101=toW(x1,y0,z1), p001=toW(x0,y0,z1);
+        const p010=toW(x0,y1,z0), p110=toW(x1,y1,z0), p111=toW(x1,y1,z1), p011=toW(x0,y1,z1);
+        pushQuad(p010,p110,p111,p011, 1.05, r,g,b);
+        pushQuad(p001,p101,p111,p011, 0.88, r,g,b);
+        pushQuad(p100,p000,p010,p110, 0.64, r,g,b);
+        pushQuad(p101,p100,p110,p111, 0.80, r,g,b);
+        pushQuad(p000,p001,p011,p010, 0.70, r,g,b);
+      };
+
+      const own = ownerGrid ? ownerGrid[lm.gi] : 0;
+      let acR = 0.98, acG = 0.80, acB = 0.16;
+      if (own > 0) {
+        const rgb = PALETTE_RGB[(own - 1) % PALETTE_RGB.length];
+        acR = rgb[0]/255; acG = rgb[1]/255; acB = rgb[2]/255;
+      }
+
+      // 3×3 護坡石台 ＋ 正中 1×1 實際格位亮框
+      box(-1.45, -0.65, -1.45,  1.45, 0.18,  1.45, 0.34, 0.40, 0.48);
+      box(-1.48,  0.18, -1.48,  1.48, 0.30,  1.48, 0.74, 0.78, 0.84);
+      box(-0.54,  0.30, -0.54,  0.54, 0.40,  0.54, acR, acG, acB);
+
+      switch (lm.m) {
+        case 'eiffel':
+          box(-0.92,0.30,-0.92,-0.52,1.25,-0.52, 0.56,0.44,0.34);
+          box( 0.52,0.30,-0.92, 0.92,1.25,-0.52, 0.56,0.44,0.34);
+          box(-0.92,0.30, 0.52,-0.52,1.25, 0.92, 0.56,0.44,0.34);
+          box( 0.52,0.30, 0.52, 0.92,1.25, 0.92, 0.56,0.44,0.34);
+          box(-0.82,1.20,-0.82, 0.82,1.42, 0.82, 0.66,0.52,0.40);
+          box(-0.46,1.42,-0.46, 0.46,2.45, 0.46, 0.62,0.48,0.36);
+          box(-0.22,2.45,-0.22, 0.22,3.45, 0.22, 0.72,0.58,0.44);
+          box(-0.08,3.45,-0.08, 0.08,3.95, 0.08, 0.96,0.84,0.34);
+          break;
+        case 'pyramid':
+          box(-1.26,0.30,-1.26, 1.26,0.82, 1.26, 0.90,0.78,0.50);
+          box(-0.96,0.82,-0.96, 0.96,1.34, 0.96, 0.93,0.81,0.53);
+          box(-0.66,1.34,-0.66, 0.66,1.86, 0.66, 0.96,0.84,0.56);
+          box(-0.36,1.86,-0.36, 0.36,2.34, 0.36, 0.98,0.88,0.60);
+          box(-0.14,2.34,-0.14, 0.14,2.66, 0.14, 1.00,0.92,0.42);
+          break;
+        case 'fuji':
+          box(-1.32,0.30,-1.32, 1.32,0.95, 1.32, 0.28,0.42,0.64);
+          box(-0.96,0.95,-0.96, 0.96,1.65, 0.96, 0.34,0.48,0.72);
+          box(-0.62,1.65,-0.62, 0.62,2.22, 0.62, 0.94,0.96,1.00);
+          box(-0.32,2.22,-0.32, 0.32,2.62, 0.32, 0.98,0.99,1.00);
+          break;
+        case 'opera':
+          box(-1.26,0.30,-0.96, 1.26,0.68, 0.96, 0.86,0.82,0.74);
+          box(-1.05,0.68,-0.55,-0.25,1.95, 0.55, 0.98,0.98,0.96);
+          box(-0.15,0.68,-0.65, 0.65,2.28, 0.65, 0.96,0.97,0.95);
+          box( 0.65,0.68,-0.45, 1.15,1.58, 0.45, 0.94,0.95,0.93);
+          break;
+        case 'dome':
+          box(-1.12,0.30,-1.12, 1.12,1.25, 1.12, 0.96,0.95,0.92);
+          box(-0.64,1.25,-0.64, 0.64,1.95, 0.64, 0.98,0.97,0.95);
+          box(-0.38,1.95,-0.38, 0.38,2.38, 0.38, 0.98,0.86,0.42);
+          box(-1.18,0.30,-1.18,-0.92,2.10,-0.92, 0.94,0.93,0.90);
+          box( 0.92,0.30,-1.18, 1.18,2.10,-0.92, 0.94,0.93,0.90);
+          box(-1.18,0.30, 0.92,-0.92,2.10, 1.18, 0.94,0.93,0.90);
+          box( 0.92,0.30, 0.92, 1.18,2.10, 1.18, 0.94,0.93,0.90);
+          break;
+        case 'liberty':
+          box(-0.78,0.30,-0.78, 0.78,1.15, 0.78, 0.84,0.80,0.74);
+          box(-0.38,1.15,-0.34, 0.38,2.55, 0.34, 0.42,0.82,0.74);
+          box(-0.92,2.12,-0.16, 0.92,2.40, 0.16, 0.46,0.86,0.78);
+          box(-0.24,2.55,-0.24, 0.24,2.98, 0.24, 0.48,0.88,0.80);
+          box( 0.28,2.55,-0.14, 0.48,3.45, 0.14, 0.98,0.82,0.24);
+          break;
+        case 'ring':
+          box(-1.22,0.30,-1.06, 1.22,1.65,-0.62, 0.86,0.78,0.62);
+          box(-1.22,0.30, 0.62, 1.22,1.35, 1.06, 0.84,0.76,0.60);
+          box(-1.22,0.30,-0.62,-0.76,1.65, 0.62, 0.85,0.77,0.61);
+          box( 0.76,0.30,-0.62, 1.22,1.45, 0.62, 0.83,0.75,0.59);
+          break;
+        case 'spire':
+          box(-0.72,0.30,-0.72, 0.72,1.45, 0.72, 0.46,0.76,0.92);
+          box(-0.48,1.45,-0.48, 0.48,2.55, 0.48, 0.62,0.84,0.96);
+          box(-0.26,2.55,-0.26, 0.26,3.45, 0.26, 0.84,0.92,0.98);
+          box(-0.08,3.45,-0.08, 0.08,4.10, 0.08, 0.98,0.98,1.00);
+          break;
+        case 'clock':
+          box(-0.62,0.30,-0.62, 0.62,2.45, 0.62, 0.82,0.68,0.44);
+          box(-0.68,1.88,-0.68, 0.68,2.30, 0.68, 0.98,0.96,0.88);
+          box(-0.48,2.45,-0.48, 0.48,3.05, 0.48, 0.28,0.34,0.42);
+          box(-0.18,3.05,-0.18, 0.18,3.60, 0.18, 0.96,0.82,0.28);
+          break;
+        case 'wall':
+          box(-1.32,0.30,-0.32, 1.32,1.35, 0.32, 0.76,0.70,0.58);
+          box(-1.12,0.30,-0.56,-0.52,1.95, 0.56, 0.72,0.66,0.54);
+          box( 0.52,0.30,-0.56, 1.12,1.95, 0.56, 0.72,0.66,0.54);
+          break;
+        default:
+          box(-1.05,0.30,-0.88, 1.05,1.45, 0.88, 0.88,0.84,0.78);
+          box(-1.16,1.45,-0.98, 1.16,1.82, 0.98, 0.92,0.72,0.20);
+          box(-0.56,1.82,-0.56, 0.56,2.45, 0.56, 0.96,0.84,0.26);
+          break;
+      }
+    }
+
+    const f32 = new Float32Array(verts);
+    this.monumentVerts = f32.length / 10;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.monumentBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, f32, gl.DYNAMIC_DRAW);
+  }
+
+  uploadTexture(offCanvas) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, offCanvas);
+  }
+
+  _persp(fov, aspect, near, far) {
+    const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+    const m = new Float32Array(16);
+    m[0] = f / aspect; m[5] = f; m[10] = (far + near) * nf; m[11] = -1; m[14] = 2 * far * near * nf;
+    return m;
+  }
+  _lookAt(e, t) {
+    let zx=e[0]-t[0], zy=e[1]-t[1], zz=e[2]-t[2], zl=Math.hypot(zx,zy,zz)||1;
+    zx/=zl; zy/=zl; zz/=zl;
+    let xx=zz, xz=-zx, xl=Math.hypot(xx,xz)||1;
+    xx/=xl; xz/=xl;
+    let yx=zy*xz, yy=zz*xx-zx*xz, yz=-zy*xx;
+    return new Float32Array([
+      xx,yx,zx,0, 0,yy,zy,0, xz,yz,zz,0,
+      -(xx*e[0]+xz*e[2]), -(yx*e[0]+yy*e[1]+yz*e[2]), -(zx*e[0]+zy*e[1]+zz*e[2]), 1
+    ]);
+  }
+  _mul(a, b, o) {
+    for (let c = 0; c < 4; c++) { const c4 = c*4; for (let r = 0; r < 4; r++) o[c4+r] = a[r]*b[c4]+a[4+r]*b[c4+1]+a[8+r]*b[c4+2]+a[12+r]*b[c4+3]; }
+  }
+  _inv(m, o) {
+    const a00=m[0],a01=m[1],a02=m[2],a03=m[3],a10=m[4],a11=m[5],a12=m[6],a13=m[7],a20=m[8],a21=m[9],a22=m[10],a23=m[11],a30=m[12],a31=m[13],a32=m[14],a33=m[15];
+    const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10,b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12;
+    const b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30,b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+    let d = b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+    if (Math.abs(d) < 1e-10) return false; d = 1/d;
+    o[0]=(a11*b11-a12*b10+a13*b09)*d; o[1]=(a02*b10-a01*b11-a03*b09)*d; o[2]=(a31*b05-a32*b04+a33*b03)*d; o[3]=(a22*b04-a21*b05-a23*b03)*d;
+    o[4]=(a12*b08-a10*b11-a13*b07)*d; o[5]=(a00*b11-a02*b08+a03*b07)*d; o[6]=(a32*b02-a30*b05-a33*b01)*d; o[7]=(a20*b05-a22*b02+a23*b01)*d;
+    o[8]=(a10*b10-a11*b08+a13*b06)*d; o[9]=(a01*b08-a00*b10-a03*b06)*d; o[10]=(a30*b04-a31*b02+a33*b00)*d; o[11]=(a21*b02-a20*b04-a23*b00)*d;
+    o[12]=(a11*b07-a10*b09-a12*b06)*d; o[13]=(a00*b09-a01*b07+a02*b06)*d; o[14]=(a31*b01-a30*b03-a32*b00)*d; o[15]=(a20*b03-a21*b01+a22*b00)*d;
+    return true;
+  }
+
+  updateCamera(camLonDeg, camLatDeg, zoom, cw, ch) {
+    const aspect = Math.max(0.2, cw / Math.max(1, ch));
+    const lon = camLonDeg * Math.PI / 180;
+    const lat = Math.max(-80, Math.min(80, camLatDeg)) * Math.PI / 180;
+    const dist = Math.max(122, Math.min(460, 340 / Math.max(0.65, zoom)));
+    this.eye = lonLatRadToVec3(lon, lat, dist);
+    const proj = this._persp(38 * Math.PI / 180, aspect, 4.0, 900.0);
+    const view = this._lookAt(this.eye, [0, 0, 0]);
+    this._mul(proj, view, this.mvp);
+    this._inv(this.mvp, this.invMvp);
+  }
+
+  projectVec3(p, cw, ch) {
+    const el = Math.hypot(this.eye[0], this.eye[1], this.eye[2]) || 1;
+    const pl = Math.hypot(p[0], p[1], p[2]) || 1;
+    const frontDot = (p[0]*this.eye[0] + p[1]*this.eye[1] + p[2]*this.eye[2]) / (el * pl);
+    if (frontDot < 0.14) return { visible: false };
+    const m = this.mvp;
+    const cx = m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12];
+    const cy = m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13];
+    const cz = m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14];
+    const w  = m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
+    if (w <= 0.1) return { visible: false };
+    return { sx: (cx/w*0.5 + 0.5)*cw, sy: (0.5 - cy/w*0.5)*ch, depth: cz/w, frontDot, visible: true };
+  }
+
+  pickGridCell(lx, ly, cw, ch) {
+    const nx = (lx / cw) * 2 - 1, ny = 1 - (ly / ch) * 2;
+    const m = this.invMvp;
+    const x0=m[0]*nx+m[4]*ny-m[8]+m[12], y0=m[1]*nx+m[5]*ny-m[9]+m[13], z0=m[2]*nx+m[6]*ny-m[10]+m[14], w0=m[3]*nx+m[7]*ny-m[11]+m[15];
+    const x1=m[0]*nx+m[4]*ny+m[8]+m[12], y1=m[1]*nx+m[5]*ny+m[9]+m[13], z1=m[2]*nx+m[6]*ny+m[10]+m[14], w1=m[3]*nx+m[7]*ny+m[11]+m[15];
+    const ro = [x0/w0, y0/w0, z0/w0];
+    let dx = x1/w1 - ro[0], dy = y1/w1 - ro[1], dz = z1/w1 - ro[2];
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    dx /= dl; dy /= dl; dz /= dl;
+
+    const rMax = R_EARTH + MAX_ELEV_LVL * STEP_H + 0.25;
+    const b = ro[0]*dx + ro[1]*dy + ro[2]*dz;
+    const cMax = ro[0]*ro[0] + ro[1]*ro[1] + ro[2]*ro[2] - rMax*rMax;
+    const discMax = b*b - cMax;
+    if (discMax < 0) return null;
+    const tEnter = Math.max(0, -b - Math.sqrt(discMax));
+    const cMin = ro[0]*ro[0] + ro[1]*ro[1] + ro[2]*ro[2] - R_EARTH*R_EARTH;
+    const discMin = b*b - cMin;
+    const tEnd = discMin >= 0 ? Math.max(tEnter, -b - Math.sqrt(discMin)) : (-b + Math.sqrt(discMax));
+
+    const elev = this.world.elev;
+    const step = 0.22;
+    for (let t = tEnter; t <= tEnd + 0.25; t += step) {
+      const px = ro[0] + dx*t, py = ro[1] + dy*t, pz = ro[2] + dz*t;
+      const r = Math.hypot(px, py, pz);
+      const lat = Math.asin(Math.max(-1, Math.min(1, py / r)));
+      const lon = Math.atan2(px, pz);
+      let gx = Math.floor(((lon + Math.PI) / (Math.PI * 2)) * GRID_W) % GRID_W;
+      if (gx < 0) gx += GRID_W;
+      const gy = Math.max(0, Math.min(GRID_H - 1, Math.floor((0.5 - lat / Math.PI) * GRID_H)));
+      const surfaceR = R_EARTH + elev[gy * GRID_W + gx] * STEP_H;
+      if (r <= surfaceR + 0.08) return { gx, gy };
+    }
+    return null;
+  }
+
+  _bind(buf) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(this.locPos); gl.vertexAttribPointer(this.locPos, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(this.locUV); gl.vertexAttribPointer(this.locUV, 2, gl.FLOAT, false, 40, 12);
+    gl.enableVertexAttribArray(this.locShade); gl.vertexAttribPointer(this.locShade, 1, gl.FLOAT, false, 40, 20);
+    gl.enableVertexAttribArray(this.locColor); gl.vertexAttribPointer(this.locColor, 4, gl.FLOAT, false, 40, 24);
+  }
+
+  render(cw, ch, dpr, timeSec, showMonuments) {
+    const gl = this.gl;
+    const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+    if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
+    gl.viewport(0, 0, pw, ph);
+    gl.clearColor(0.015, 0.04, 0.095, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.useProgram(this.prog);
+    gl.uniformMatrix4fv(this.uMVP, false, this.mvp);
+
+    const el = Math.hypot(this.eye[0], this.eye[1], this.eye[2]) || 1;
+    const ex = this.eye[0]/el, ey = this.eye[1]/el, ez = this.eye[2]/el;
+    let lx = ex + 0.35, ly = ey + 0.42, lz = ez + 0.25;
+    const ll = Math.hypot(lx, ly, lz) || 1;
+    gl.uniform3f(this.uLightDir, lx/ll, ly/ll, lz/ll);
+    gl.uniform3f(this.uEyeDir, ex, ey, ez);
+    gl.uniform1f(this.uTime, timeSec);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.uniform1i(this.uTex, 0);
+
+    this._bind(this.oceanBuf);
+    gl.drawArrays(gl.TRIANGLES, 0, this.oceanVerts);
+
+    this._bind(this.landBuf);
+    gl.drawArrays(gl.TRIANGLES, 0, this.landVerts);
+
+    if (showMonuments && this.monumentVerts > 0) {
+      this._bind(this.monumentBuf);
+      gl.drawArrays(gl.TRIANGLES, 0, this.monumentVerts);
+    }
+  }
+}
+
+// ============================================================================
+// 5. 互動控制器（3D 體素球／2D 平面、雙指縮放、離線後備、脈衝回饋）
+// ============================================================================
+class WorldGlobePrototype {
+  constructor() {
+    this.world = null;
+    this.engine = null;
+    this.ownerGrid = new Uint8Array(GRID_W * GRID_H);
+    this.claimedCount = 0;
+    this.mode3D = true;
+    this.showBorders = true;
+    this.showLandmarks = true;
+    this.showNames = true;
+    this.autoSpin = false;
+    this.activeSlot = 1;
+    this.booted = false;
+    this.loopStarted = false;
+
+    this.camLon = 114.2;
+    this.camLat = 24.0;
+    this.zoom = 1.25;
+    this.hoverCell = null;
+    this.pulse = null;
+    this.pointers = new Map();
+    this.dragMoved = false;
+    this.lastPtr = null;
+    this.downPtr = null;
+    this.pinchDist = null;
+
+    this.offCanvas = document.createElement('canvas');
+    this.offCanvas.width = OFF_W;
+    this.offCanvas.height = OFF_H;
+    this.offCtx = this.offCanvas.getContext('2d');
+    this.offImg = this.offCtx.createImageData(OFF_W, OFF_H);
+    this.offBuf32 = new Uint32Array(this.offImg.data.buffer);
+    this.texDirty = true;
+
+    this.fpsFrames = 0;
+    this.fpsLast = performance.now();
+
+    this.bindEvents();
+    this.boot();
+  }
+
+  async fetchWithTimeout(url, ms = 4500) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    try {
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (tid) clearTimeout(tid);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } catch (e) {
+      if (tid) clearTimeout(tid);
+      throw e;
+    }
+  }
+
+  useOfflineFallbackNow() {
+    if (this.booted) return;
+    this.finishBootWithFeatures(getOfflineFallbackFeatures(), '離線大洲版');
+  }
+
+  retryCdnLoad() {
+    this.booted = false;
+    document.getElementById('loading').style.display = 'flex';
+    this.boot();
+  }
+
+  async boot() {
+    const status = document.getElementById('load-status');
+    const offlineBtn = document.getElementById('btn-offline-now');
+    const retryBtn = document.getElementById('btn-retry-cdn');
+    if (offlineBtn) offlineBtn.style.display = 'none';
+    if (retryBtn) retryBtn.style.display = 'none';
+
+    // 1.5 秒後顯示手動切換離線按鈕，避免用戶久等
+    const showSkipTid = setTimeout(() => {
+      if (!this.booted && offlineBtn) offlineBtn.style.display = 'inline-block';
+    }, 1500);
+
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
+      'https://fastly.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
+      'https://unpkg.com/world-atlas@2/countries-110m.json'
+    ];
+    let topo = null;
+    for (const u of urls) {
+      if (this.booted) return;
+      try {
+        status.textContent = `正在下載 World Atlas 110m (${new URL(u).hostname})…`;
+        topo = await this.fetchWithTimeout(u, 4500);
+        if (topo && topo.objects && topo.objects.countries) break;
+      } catch (e) {
+        console.warn('CDN load failed:', u, e);
+      }
+    }
+    clearTimeout(showSkipTid);
+    if (this.booted) return;
+
+    try {
+      if (topo) {
+        status.textContent = '正在柵格化 World Atlas 110m 全球 177 國國界與山脈…';
+        await new Promise(r => setTimeout(r, 15));
+        const features = decodeTopoJSON(topo);
+        this.finishBootWithFeatures(features, 'World Atlas 110m');
+      } else {
+        status.textContent = '外部 CDN 無法連線，自動切換至內置離線世界地圖…';
+        await new Promise(r => setTimeout(r, 200));
+        this.finishBootWithFeatures(getOfflineFallbackFeatures(), '離線後備版');
+      }
+    } catch (err) {
+      console.error('Boot error:', err);
+      status.textContent = '❌ 載入異常：' + (err && err.message ? err.message : String(err));
+      if (offlineBtn) offlineBtn.style.display = 'inline-block';
+      if (retryBtn) retryBtn.style.display = 'inline-block';
+    }
+  }
+
+  finishBootWithFeatures(features, sourceLabel) {
+    if (this.booted) return;
+    this.booted = true;
+    const t0 = performance.now();
+    this.world = buildWorldFromFeatures(features);
+    this.engine = new VoxelGlobeEngine(document.getElementById('gl-canvas'), this.world);
+    if (!this.engine.ready) {
+      this.mode3D = false;
+      document.getElementById('gl-canvas').style.display = 'none';
+      const b = document.getElementById('btn-mode');
+      b.textContent = '🗺️ 2D平面 (無WebGL)';
+      b.classList.remove('active');
+    }
+    this.repaintTexture();
+    const buildMs = Math.round(performance.now() - t0);
+    const totalV = this.engine.ready ? (this.engine.oceanVerts + this.engine.landVerts + this.engine.monumentVerts) : 0;
+    document.getElementById('src-pill').textContent = sourceLabel;
+    document.getElementById('stats-line').textContent =
+      `540×270 (${this.world.totalLand.toLocaleString()} 陸地格) · ${this.world.countries.length - 1} 國界 · ${(totalV/1000).toFixed(0)}k 頂點 · 建置 ${buildMs}ms`;
+    document.getElementById('loading').style.display = 'none';
+    if (!this.loopStarted) {
+      this.loopStarted = true;
+      this.loop();
+    }
+  }
+
+  repaintTexture() {
+    if (!this.world) return;
+    const buf = this.offBuf32;
+    const { mask, countryGrid, elev } = this.world;
+    const oGrid = this.ownerGrid;
+    const showB = this.showBorders;
+
+    const cDeep = packRGBA(11, 38, 76);
+    const cMid  = packRGBA(18, 68, 116);
+    const cShal = packRGBA(30, 114, 168);
+    const cIce  = packRGBA(230, 240, 248);
+    const cCoast = packRGBA(10, 18, 32);
+    const cBorder = packRGBA(155, 34, 34);
+    const palC = PALETTE_RGB.map(rgb => ({
+      n: packRGBA(rgb[0], rgb[1], rgb[2]),
+      hi: packRGBA(...blendRGB(rgb, [255,255,255], 0.14)),
+      lo: packRGBA(...blendRGB(rgb, [0,0,0], 0.16))
+    }));
+
+    const isLand = (x, y) => y >= 0 && y < GRID_H && mask[y * GRID_W + ((x + GRID_W) % GRID_W)] > 0;
+    let claimed = 0;
+
+    for (let y = 0; y < GRID_H; y++) {
+      const row = y * GRID_W;
+      const r0 = (y * 2) * OFF_W, r1 = r0 + OFF_W;
+      const latAbs = Math.abs(90 - ((y + 0.5) / GRID_H) * 180);
+      for (let x = 0; x < GRID_W; x++) {
+        const gi = row + x, bx = x * 2;
+        const m = mask[gi];
+        const odd = (x + y) & 1;
+        let c = cDeep;
+
+        if (m === 2) {
+          c = cIce;
+        } else if (m === 1) {
+          const own = oGrid[gi];
+          if (own > 0) {
+            claimed++;
+            const pc = palC[(own - 1) % palC.length];
+            c = elev[gi] >= 5 ? pc.lo : (odd ? pc.n : pc.hi);
+          } else {
+            const e = elev[gi];
+            if (e >= 8) c = odd ? packRGBA(230, 234, 240) : packRGBA(208, 215, 224);
+            else if (e >= 5) c = odd ? packRGBA(142, 122, 88) : packRGBA(126, 106, 76);
+            else if (latAbs > 62) c = odd ? packRGBA(182, 198, 178) : packRGBA(168, 186, 165);
+            else if (latAbs >= 16 && latAbs <= 32 && ((x > 245 && x < 365) || (x > 445 && x < 495))) c = odd ? packRGBA(222, 198, 136) : packRGBA(208, 184, 122);
+            else c = e >= 3 ? (odd ? packRGBA(84, 150, 64) : packRGBA(72, 134, 54)) : (odd ? packRGBA(142, 198, 100) : packRGBA(128, 184, 88));
+          }
+        } else {
+          const adj = isLand(x-1, y) || isLand(x+1, y) || isLand(x, y-1) || isLand(x, y+1);
+          c = adj ? cShal : (odd ? cMid : cDeep);
+        }
+
+        buf[r0 + bx] = c; buf[r0 + bx + 1] = c;
+        buf[r1 + bx] = c; buf[r1 + bx + 1] = c;
+
+        if (m === 1) {
+          if (!isLand(x, y - 1)) { buf[r0 + bx] = cCoast; buf[r0 + bx + 1] = cCoast; }
+          if (!isLand(x + 1, y)) { buf[r0 + bx + 1] = cCoast; buf[r1 + bx + 1] = cCoast; }
+          if (showB) {
+            const cid = countryGrid[gi];
+            const giE = row + ((x + 1) % GRID_W);
+            if (mask[giE] === 1 && countryGrid[giE] !== cid) {
+              buf[r0 + bx + 1] = cBorder; buf[r1 + bx + 1] = cBorder;
+            }
+            if (y + 1 < GRID_H && mask[gi + GRID_W] === 1 && countryGrid[gi + GRID_W] !== cid) {
+              buf[r1 + bx] = cBorder; buf[r1 + bx + 1] = cBorder;
+            }
+          }
+        }
+      }
+    }
+
+    this.claimedCount = claimed;
+    const csEl = document.getElementById('claim-stat');
+    if (csEl) csEl.textContent = `已佔 ${claimed} 格 (${((claimed / Math.max(1, this.world.totalLand)) * 100).toFixed(1)}%)`;
+
+    this.offCtx.putImageData(this.offImg, 0, 0);
+    if (this.engine && this.engine.ready) {
+      this.engine.uploadTexture(this.offCanvas);
+      this.engine.rebuildMonuments(this.ownerGrid);
+    }
+    this.texDirty = false;
+  }
+
+  testClaimAt(gx, gy) {
+    if (!this.world) return;
+    const gi0 = gy * GRID_W + gx;
+    if (this.world.mask[gi0] !== 1) return;
+    const { lat } = gridToLonLat(gx, gy);
+    const cosL = Math.max(0.28, Math.cos(lat * Math.PI / 180));
+    const rLat = 6;
+    const rLon = Math.min(24, Math.round(rLat / cosL));
+
+    for (let dy = -rLat; dy <= rLat; dy++) {
+      const ny = gy + dy;
+      if (ny < 0 || ny >= GRID_H) continue;
+      for (let dx = -rLon; dx <= rLon; dx++) {
+        if ((dx * cosL) * (dx * cosL) + dy * dy > rLat * rLat) continue;
+        const nx = (gx + dx + GRID_W) % GRID_W;
+        const ngi = ny * GRID_W + nx;
+        if (this.world.mask[ngi] === 1) this.ownerGrid[ngi] = this.activeSlot;
+      }
+    }
+    this.pulse = { gx, gy, color: PALETTE[(this.activeSlot - 1) % PALETTE.length], at: performance.now() };
+    this.texDirty = true;
+  }
+
+  setSlot(s) {
+    this.activeSlot = s;
+    document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('active', Number(b.dataset.slot) === s));
+  }
+  clearClaims() { this.ownerGrid.fill(0); this.texDirty = true; }
+  zoomBy(factor) { this.zoom = Math.max(0.75, Math.min(2.75, this.zoom * factor)); }
+  toggleViewMode() {
+    if (!this.engine || !this.engine.ready) { this.mode3D = false; return; }
+    this.mode3D = !this.mode3D;
+    document.getElementById('gl-canvas').style.display = this.mode3D ? 'block' : 'none';
+    const b = document.getElementById('btn-mode');
+    b.textContent = this.mode3D ? '🧊 3D體素球' : '🗺️ 2D平面';
+    b.classList.toggle('active', this.mode3D);
+  }
+  toggleBorders() {
+    this.showBorders = !this.showBorders;
+    const b = document.getElementById('btn-borders');
+    b.textContent = this.showBorders ? '🗺️ 國界:開' : '🗺️ 國界:關';
+    b.classList.toggle('active', this.showBorders);
+    this.texDirty = true;
+  }
+  toggleLandmarks() {
+    this.showLandmarks = !this.showLandmarks;
+    const b = document.getElementById('btn-landmarks');
+    b.textContent = this.showLandmarks ? '🏛️ 地標:開' : '🏛️ 地標:關';
+    b.classList.toggle('active', this.showLandmarks);
+  }
+  toggleCountryNames() {
+    this.showNames = !this.showNames;
+    const b = document.getElementById('btn-names');
+    b.textContent = this.showNames ? '🏷️ 國名:開' : '🏷️ 國名:關';
+    b.classList.toggle('active', this.showNames);
+  }
+  toggleAutoSpin() {
+    this.autoSpin = !this.autoSpin;
+    const b = document.getElementById('btn-spin');
+    b.textContent = this.autoSpin ? '🔄 自轉:開' : '🔄 自轉:關';
+    b.classList.toggle('active', this.autoSpin);
+  }
+  flyTo(lon, lat, z = 1.8) { this.camLon = lon; this.camLat = lat; this.zoom = z; }
+
+  screenToGrid(clientX, clientY) {
+    if (!this.world) return null;
+    const cv = document.getElementById('ui-canvas');
+    const r = cv.getBoundingClientRect();
+    const lx = clientX - r.left, ly = clientY - r.top;
+    if (this.mode3D && this.engine && this.engine.ready) {
+      this.engine.updateCamera(this.camLon, this.camLat, this.zoom, r.width, r.height);
+      return this.engine.pickGridCell(lx, ly, r.width, r.height);
+    }
+    const scale = Math.min(r.width / GRID_W, r.height / GRID_H) * this.zoom;
+    const cx = ((this.camLon + 180) / 360) * GRID_W;
+    const cy = ((90 - this.camLat) / 180) * GRID_H;
+    let gx = Math.floor(cx + (lx - r.width / 2) / scale) % GRID_W;
+    if (gx < 0) gx += GRID_W;
+    const gy = Math.floor(cy + (ly - r.height / 2) / scale);
+    if (gy < 0 || gy >= GRID_H) return null;
+    return { gx, gy };
+  }
+
+  updateReadout(cell, clientX, clientY) {
+    const el = document.getElementById('hover-readout');
+    const tt = document.getElementById('tooltip');
+    if (!cell || !this.world) {
+      el.textContent = '游標位置：太空／地圖外';
+      tt.style.display = 'none';
+      return;
+    }
+    const gi = cell.gy * GRID_W + cell.gx;
+    const m = this.world.mask[gi];
+    const cObj = this.world.countries[this.world.countryGrid[gi]];
+    const { lon, lat } = gridToLonLat(cell.gx, cell.gy);
+    const lonStr = `${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`;
+    const latStr = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}`;
+    const elevStr = m > 0 ? ` · ⛰️ 體素 ${this.world.elev[gi]} 階 (${this.world.elevM[gi]}m)` : ' · 🌊 海洋';
+    el.textContent = `格位 (${cell.gx}, ${cell.gy}) · ${lonStr}, ${latStr} · ${m > 0 && cObj ? cObj.zh : '公海'}${elevStr}`;
+
+    let nearLm = null;
+    for (let i = 0; i < this.world.landmarks.length; i++) {
+      const lm = this.world.landmarks[i];
+      let dx = Math.abs(lm.gx - cell.gx);
+      if (dx > GRID_W / 2) dx = GRID_W - dx;
+      const dy = Math.abs(lm.gy - cell.gy);
+      if (dx <= 2 && dy <= 2) { nearLm = lm; break; }
+    }
+    if (nearLm && this.showLandmarks) {
+      document.getElementById('tt-title').textContent = `${nearLm.icon} ${nearLm.zh} (+${nearLm.pts}分)`;
+      document.getElementById('tt-sub').textContent = `${nearLm.countryZh || nearLm.en} · 外表3×3立體，正中 (${nearLm.gx},${nearLm.gy}) 1格為實際佔領點`;
+      tt.style.display = 'block';
+      tt.style.left = Math.min(window.innerWidth - 270, clientX + 14) + 'px';
+      tt.style.top = Math.min(window.innerHeight - 80, clientY + 14) + 'px';
+    } else {
+      tt.style.display = 'none';
+    }
+  }
+
+  bindEvents() {
+    const cv = document.getElementById('ui-canvas');
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      this.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+    }, { passive: false });
+
+    cv.addEventListener('pointerdown', e => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) {
+        this.dragMoved = false;
+        this.downPtr = { x: e.clientX, y: e.clientY };
+        this.lastPtr = { x: e.clientX, y: e.clientY };
+        this.pinchDist = null;
+      } else if (this.pointers.size === 2) {
+        const pts = Array.from(this.pointers.values());
+        this.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        this.dragMoved = true;
+      }
+    });
+
+    cv.addEventListener('pointermove', e => {
+      if (this.pointers.has(e.pointerId)) {
+        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.pointers.size === 2) {
+          const pts = Array.from(this.pointers.values());
+          const nd = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (this.pinchDist && this.pinchDist > 8) this.zoomBy(nd / this.pinchDist);
+          this.pinchDist = nd;
+          return;
+        }
+        if (this.pointers.size === 1 && this.lastPtr) {
+          if (this.downPtr && Math.hypot(e.clientX - this.downPtr.x, e.clientY - this.downPtr.y) > 5) this.dragMoved = true;
+          if (this.dragMoved) {
+            const sens = 0.28 / Math.max(0.75, this.zoom);
+            this.camLon = ((this.camLon - (e.clientX - this.lastPtr.x) * sens + 540) % 360) - 180;
+            this.camLat = Math.max(-78, Math.min(78, this.camLat + (e.clientY - this.lastPtr.y) * sens));
+          }
+          this.lastPtr = { x: e.clientX, y: e.clientY };
+          return;
+        }
+      }
+      const g = this.screenToGrid(e.clientX, e.clientY);
+      this.hoverCell = g;
+      this.updateReadout(g, e.clientX, e.clientY);
+    });
+
+    const end = e => {
+      const wasClick = this.pointers.size === 1 && !this.dragMoved;
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size === 1) {
+        const rem = Array.from(this.pointers.values())[0];
+        this.lastPtr = { x: rem.x, y: rem.y };
+        this.pinchDist = null;
+      } else {
+        this.lastPtr = null;
+        this.pinchDist = null;
+      }
+      if (wasClick) {
+        const g = this.screenToGrid(e.clientX, e.clientY);
+        if (g) this.testClaimAt(g.gx, g.gy);
+      }
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+  }
+
+  loop() {
+    const now = performance.now();
+    this.fpsFrames++;
+    if (now - this.fpsLast >= 500) {
+      const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLast));
+      document.getElementById('fps-pill').textContent = `${fps} FPS`;
+      this.fpsFrames = 0; this.fpsLast = now;
+    }
+
+    if (this.autoSpin && this.pointers.size === 0) this.camLon = ((this.camLon + 0.14 + 540) % 360) - 180;
+    if (this.texDirty) this.repaintTexture();
+
+    const cv = document.getElementById('ui-canvas');
+    const cw = window.innerWidth, ch = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+      cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, cw, ch);
+
+    if (this.mode3D && this.engine && this.engine.ready) {
+      this.engine.updateCamera(this.camLon, this.camLat, this.zoom, cw, ch);
+      this.engine.render(cw, ch, dpr, now * 0.001, this.showLandmarks);
+
+      // 游標陸地瞄準白圈（即時視覺回饋）
+      if (this.hoverCell && this.world) {
+        const { gx, gy } = this.hoverCell;
+        const gi = gy * GRID_W + gx;
+        if (this.world.mask[gi] === 1) {
+          const { lon, lat } = gridToLonLat(gx, gy);
+          const r = R_EARTH + (this.world.elev[gi] || 1) * STEP_H + 0.35;
+          const p = this.engine.projectVec3(lonLatRadToVec3(lon*Math.PI/180, lat*Math.PI/180, r), cw, ch);
+          if (p.visible) {
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, Math.max(5, 6 * this.zoom), 0, Math.PI * 2);
+            ctx.strokeStyle = PALETTE[(this.activeSlot - 1) % PALETTE.length];
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 宣告成功脈衝光圈
+      if (this.pulse) {
+        const age = (now - this.pulse.at) / 600;
+        if (age < 1) {
+          const { lon, lat } = gridToLonLat(this.pulse.gx, this.pulse.gy);
+          const r = R_EARTH + (this.world.elev[this.pulse.gy * GRID_W + this.pulse.gx] || 1) * STEP_H + 0.8;
+          const p = this.engine.projectVec3(lonLatRadToVec3(lon*Math.PI/180, lat*Math.PI/180, r), cw, ch);
+          if (p.visible) {
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, 8 + age * 36, 0, Math.PI * 2);
+            ctx.strokeStyle = this.pulse.color;
+            ctx.globalAlpha = 1 - age;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        } else {
+          this.pulse = null;
+        }
+      }
+
+      // 疊加正面半球的國名
+      if (this.showNames) {
+        const minCells = this.zoom >= 2.0 ? 35 : (this.zoom >= 1.45 ? 110 : 300);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const labels = this.world.countryLabels;
+        for (let i = 0; i < labels.length; i++) {
+          const lb = labels[i];
+          if (lb.cells < minCells) break;
+          const { lon, lat } = gridToLonLat(lb.gx, lb.gy);
+          const r = R_EARTH + (this.world.elev[lb.gy * GRID_W + lb.gx] || 1) * STEP_H + 0.9;
+          const p = this.engine.projectVec3(lonLatRadToVec3(lon*Math.PI/180, lat*Math.PI/180, r), cw, ch);
+          if (!p.visible || p.sx < -40 || p.sx > cw + 40 || p.sy < -20 || p.sy > ch + 20) continue;
+          const sz = lb.cells > 1200 ? 12 : 10;
+          ctx.font = `900 ${sz}px "Noto Sans TC", sans-serif`;
+          ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+          ctx.strokeText(lb.zh, p.sx, p.sy);
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
+          ctx.fillText(lb.zh, p.sx, p.sy);
+        }
+      }
+
+      // 疊加正面半球世界地標浮空徽章
+      if (this.showLandmarks) {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const lms = this.world.landmarks;
+        const showTxt = this.zoom >= 1.35;
+        for (let i = 0; i < lms.length; i++) {
+          const lm = lms[i];
+          const { lon, lat } = gridToLonLat(lm.gx, lm.gy);
+          const r = R_EARTH + (this.world.elev[lm.gi] || 1) * STEP_H + 4.4;
+          const p = this.engine.projectVec3(lonLatRadToVec3(lon*Math.PI/180, lat*Math.PI/180, r), cw, ch);
+          if (!p.visible || p.sx < -30 || p.sx > cw + 30 || p.sy < -30 || p.sy > ch + 30) continue;
+          const own = this.ownerGrid[lm.gi];
+          const rad = Math.max(6, Math.min(11, 7 * this.zoom));
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+          ctx.fillStyle = own > 0 ? PALETTE[(own - 1) % PALETTE.length] : 'rgba(15, 23, 42, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 1.8; ctx.strokeStyle = '#fde047'; ctx.stroke();
+          ctx.font = `${Math.round(rad * 1.15)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          ctx.fillText(lm.icon, p.sx, p.sy + 0.5);
+          if (showTxt) {
+            ctx.font = '900 9.5px "Noto Sans TC", sans-serif';
+            ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
+            ctx.strokeText(lm.zh, p.sx, p.sy - rad - 7);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillText(lm.zh, p.sx, p.sy - rad - 7);
+          }
+        }
+      }
+    } else if (this.world) {
+      // 2D 經典世界平面視圖（橫向循環）
+      ctx.fillStyle = '#061529';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.imageSmoothingEnabled = false;
+      const scale = Math.min(cw / GRID_W, ch / GRID_H) * this.zoom;
+      const mapW = GRID_W * scale, mapH = GRID_H * scale;
+      const cx = ((this.camLon + 180) / 360) * GRID_W;
+      const cy = ((90 - this.camLat) / 180) * GRID_H;
+      const baseX = cw / 2 - cx * scale, baseY = ch / 2 - cy * scale;
+      for (let tile = -1; tile <= 1; tile++) {
+        ctx.drawImage(this.offCanvas, baseX + tile * mapW, baseY, mapW, mapH);
+      }
+      if (this.showLandmarks) {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (const lm of this.world.landmarks) {
+          for (let tile = -1; tile <= 1; tile++) {
+            const sx = baseX + (lm.gx + 0.5) * scale + tile * mapW;
+            const sy = baseY + (lm.gy + 0.5) * scale;
+            if (sx < -20 || sx > cw + 20 || sy < -20 || sy > ch + 20) continue;
+            ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+            ctx.fillStyle = this.ownerGrid[lm.gi] ? PALETTE[(this.ownerGrid[lm.gi]-1)%PALETTE.length] : 'rgba(15,23,42,0.88)';
+            ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fde047'; ctx.stroke();
+            ctx.font = '9px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+            ctx.fillText(lm.icon, sx, sy + 0.5);
+          }
+        }
+      }
+    }
+    ctx.restore();
+    requestAnimationFrame(() => this.loop());
+  }
+}
+
+
+// ============================================================================
+// 6. 地球回合制戰棋引擎（實裝 2回合各1AP 超長橋 + 4 條護欄 + 6人預設）
+// ============================================================================
+const BRIDGE_MAX_STD = 32;
+const BRIDGE_MAX_SUPER = 48;
+const MINI_ISLAND_MAX_CELLS = 20;
+const BRIDGEHEAD_R = 3;
+
+function isKerguelenCell(gx, gy) {
+  const { lon, lat } = gridToLonLat(gx, gy);
+  return Math.hypot(lon - 69.2, lat + 49.3) < 4.5;
+}
+
+class WorldTurnGame extends WorldGlobePrototype {
+  constructor() {
+    super();
+    this.action = 'claim'; // claim | wall | bridge
+    this.players = [];
+    this.turnIndex = 0;
+    this.round = 1;
+    this.maxRounds = 15;
+    this.apLeft = 3;
+    this.turnMaxAp = 3;
+    this.bridgesBuiltThisTurn = 0;
+    this.maxBridgesPerTurn = 1;
+    this.wallGrid = new Uint8Array(GRID_W * GRID_H);
+    this.bridgeGrid = new Uint8Array(GRID_W * GRID_H); // 1=施工中, 2=已完工
+    this.bridgeProjects = []; // { id, ownerSlot, sx, sy, ex, ey, seaCells, dist, isSuper, stepsDone, stepsNeeded, startPaid, lastRound }
+    this.bridgeStart = null;
+    this.pendingCombat = null;
+    this.news = [];
+    this.gameOver = false;
+    this.compSizes = new Int32Array(GRID_W * GRID_H);
+    this.landmarkOwner = new Map();
+    this.botTimer = null;
+  }
+
+  finishBootWithFeatures(features, sourceLabel) {
+    super.finishBootWithFeatures(features, sourceLabel);
+    if (!this.gameInitialized) {
+      this.gameInitialized = true;
+      this.computeIslandComponents();
+      this.initGame(6, 15);
+    }
+  }
+
+  computeIslandComponents() {
+    const mask = this.world.mask;
+    const total = GRID_W * GRID_H;
+    const vis = new Uint8Array(total);
+    const q = new Int32Array(total);
+    this.compSizes.fill(0);
+    for (let i = 0; i < total; i++) {
+      if (mask[i] !== 1 || vis[i]) continue;
+      let head = 0, tail = 0;
+      vis[i] = 1; q[tail++] = i;
+      while (head < tail) {
+        const cur = q[head++];
+        const x = cur % GRID_W, y = (cur - x) / GRID_W;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= GRID_H) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = (x + dx + GRID_W) % GRID_W;
+            const ni = ny * GRID_W + nx;
+            if (mask[ni] === 1 && !vis[ni]) { vis[ni] = 1; q[tail++] = ni; }
+          }
+        }
+      }
+      for (let k = 0; k < tail; k++) this.compSizes[q[k]] = tail;
+    }
+  }
+
+  initGame(playerCount = 6, maxRounds = 15) {
+    clearTimeout(this.botTimer);
+    this.ownerGrid.fill(0);
+    this.wallGrid.fill(0);
+    this.bridgeGrid.fill(0);
+    this.bridgeProjects = [];
+    this.landmarkOwner.clear();
+    this.news = [];
+    this.gameOver = false;
+    this.round = 1;
+    this.maxRounds = maxRounds;
+    this.turnIndex = 0;
+    this.apLeft = 3;
+    this.turnMaxAp = 3;
+    this.bridgesBuiltThisTurn = 0;
+    this.bridgeStart = null;
+
+    const names = ['你(華夏)', '歐羅巴', '美利堅', '非洲聯盟', '南美聯邦', '大洋洲', '北極星', '絲路盟'];
+    this.players = [];
+    for (let i = 0; i < playerCount; i++) {
+      this.players.push({ slot: i + 1, name: names[i] || `勢力${i+1}`, isBot: i > 0, colorIdx: i });
+    }
+
+    // 挑選分散的起始地標（避開凱爾蓋朗群島）
+    const anchors = [
+      [114.2, 22.3], [12.5, 48.0], [-95.0, 38.0], [24.0, 4.0],
+      [-58.0, -18.0], [138.0, -25.0], [95.0, 58.0], [65.0, 26.0]
+    ];
+    for (let i = 0; i < playerCount; i++) {
+      const [lon, lat] = anchors[i % anchors.length];
+      const { gx, gy } = lonLatToGrid(lon, lat);
+      const start = this.findNearestClaimableLand(gx, gy);
+      if (start) this.claimRadius(start.gx, start.gy, i + 1, 5, false);
+    }
+
+    this.pushNews(`🌍 新局開始（${playerCount} 勢力 · ${maxRounds} 輪）。超長橋 33–48 格採「兩回合各花 1 AP」。`);
+    this.texDirty = true;
+    this.updateHUD();
+    this.scheduleBotIfNeeded();
+  }
+
+  findNearestClaimableLand(gx, gy) {
+    const mask = this.world.mask;
+    for (let r = 0; r <= 18; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        const ny = gy + dy;
+        if (ny < 0 || ny >= GRID_H) continue;
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = (gx + dx + GRID_W) % GRID_W;
+          if (isKerguelenCell(nx, ny)) continue;
+          if (mask[ny * GRID_W + nx] === 1) return { gx: nx, gy: ny };
+        }
+      }
+    }
+    return null;
+  }
+
+  claimRadius(gx, gy, slot, rLat, allowMiniIslandLandmarkCapture) {
+    const { lat } = gridToLonLat(gx, gy);
+    const cosL = Math.max(0.28, Math.cos(lat * Math.PI / 180));
+    const rLon = Math.min(22, Math.round(rLat / cosL));
+    let gained = 0;
+    for (let dy = -rLat; dy <= rLat; dy++) {
+      const ny = gy + dy;
+      if (ny < 0 || ny >= GRID_H) continue;
+      for (let dx = -rLon; dx <= rLon; dx++) {
+        if ((dx * cosL) * (dx * cosL) + dy * dy > rLat * rLat) continue;
+        const nx = (gx + dx + GRID_W) % GRID_W;
+        if (isKerguelenCell(nx, ny)) continue;
+        const gi = ny * GRID_W + nx;
+        if (this.world.mask[gi] === 1 && this.ownerGrid[gi] === 0) {
+          this.ownerGrid[gi] = slot;
+          gained++;
+        }
+      }
+    }
+    // 護欄 2：僅 ≤20 格迷你小島（如台灣）於橋頭堡登陸時可順手收服「無主」地標，永不奪敵方地標
+    if (allowMiniIslandLandmarkCapture) {
+      const centerGi = gy * GRID_W + gx;
+      const compSz = this.compSizes[centerGi] || 0;
+      if (compSz > 0 && compSz <= MINI_ISLAND_MAX_CELLS) {
+        for (const lm of this.world.landmarks) {
+          if (this.compSizes[lm.gi] === compSz && this.ownerGrid[lm.gi] === 0) {
+            this.ownerGrid[lm.gi] = slot;
+            this.landmarkOwner.set(lm.gi, slot);
+            this.pushNews(`🏝️ 迷你小島豁免：橋頭堡順手收服無主地標「${lm.zh}」（不派發免費獎）。`);
+          }
+        }
+      }
+    }
+    return gained;
+  }
+
+  getCurrentPlayer() { return this.players[this.turnIndex]; }
+
+  setAction(act) {
+    this.action = act;
+    this.bridgeStart = null;
+    ['claim', 'wall', 'bridge'].forEach(k => {
+      document.getElementById('act-' + k)?.classList.toggle('selected', k === act);
+    });
+    this.updateHUD();
+  }
+
+  openRulesModal() { document.getElementById('rules-modal').classList.add('open'); }
+  closeRulesModal() { document.getElementById('rules-modal').classList.remove('open'); }
+  openSetupModal() { document.getElementById('setup-modal').classList.add('open'); }
+  startNewGameFromModal() {
+    const n = Number(document.getElementById('sel-players').value) || 6;
+    const r = Number(document.getElementById('sel-rounds').value) || 15;
+    document.getElementById('setup-modal').classList.remove('open');
+    this.initGame(n, r);
+  }
+
+  isAdjacentToOwn(gx, gy, slot) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const ny = gy + dy;
+      if (ny < 0 || ny >= GRID_H) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = (gx + dx + GRID_W) % GRID_W;
+        const gi = ny * GRID_W + nx;
+        if (this.ownerGrid[gi] === slot && (this.world.mask[gi] === 1 || this.bridgeGrid[gi] === 2)) return true;
+      }
+    }
+    return false;
+  }
+
+  traceWrappedLine(x0, y0, x1, y1) {
+    let dxRaw = x1 - x0;
+    if (dxRaw > GRID_W / 2) dxRaw -= GRID_W;
+    if (dxRaw < -GRID_W / 2) dxRaw += GRID_W;
+    const targetX = x0 + dxRaw;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dxRaw, y1 - y0)));
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const wx = ((Math.round(x0 + dxRaw * t) % GRID_W) + GRID_W) % GRID_W;
+      const wy = Math.round(y0 + (y1 - y0) * t);
+      pts.push({ gx: wx, gy: wy, gi: wy * GRID_W + wx });
+    }
+    return { pts, dist: Math.hypot(dxRaw, y1 - y0) };
+  }
+
+  validateBridge(slot, sx, sy, ex, ey) {
+    const sgi = sy * GRID_W + sx;
+    const egi = ey * GRID_W + ex;
+    if (this.world.mask[sgi] !== 1 || this.ownerGrid[sgi] !== slot) return { valid: false, msg: '起點必須在自家陸地岸邊！' };
+    if (this.world.mask[egi] !== 1 || isKerguelenCell(ex, ey)) return { valid: false, msg: '終點必須落在可佔領對岸陸地！' };
+    if (this.ownerGrid[egi] === slot) return { valid: false, msg: '終點已是自家領地！' };
+    const { pts, dist } = this.traceWrappedLine(sx, sy, ex, ey);
+    if (dist < 3) return { valid: false, msg: '距離太短，無需建橋！' };
+    if (dist > BRIDGE_MAX_SUPER) return { valid: false, msg: `超出跨洋橋上限（${dist.toFixed(1)} > ${BRIDGE_MAX_SUPER} 格）！` };
+    const seaCells = [];
+    let sawSea = false;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const m = this.world.mask[pts[i].gi];
+      if (m === 0) { sawSea = true; seaCells.push(pts[i].gi); }
+      else if (sawSea && this.ownerGrid[pts[i].gi] !== slot) {
+        return { valid: false, msg: '航線中間有其他陸地阻擋！' };
+      }
+    }
+    if (seaCells.length === 0) return { valid: false, msg: '起終點之間沒有海域！' };
+    const isSuper = dist > BRIDGE_MAX_STD;
+    return { valid: true, dist, isSuper, seaCells, stepsNeeded: isSuper ? 2 : 1 };
+  }
+
+  testClaimAt(gx, gy) {
+    if (this.gameOver || !this.world) return;
+    const p = this.getCurrentPlayer();
+    if (!p || p.isBot) return;
+    const gi = gy * GRID_W + gx;
+    if (isKerguelenCell(gx, gy)) { this.toast('凱爾蓋朗群島為孤島，不計入佔領。'); return; }
+
+    if (this.action === 'claim') {
+      if (this.apLeft <= 0) { this.toast('本回合 AP 已用完！'); return; }
+      if (this.world.mask[gi] !== 1) { this.toast('只能宣告陸地！'); return; }
+      if (!this.isAdjacentToOwn(gx, gy, p.slot)) { this.toast('必須與自家領地或已完工橋樑相鄰！'); return; }
+
+      const { lat } = gridToLonLat(gx, gy);
+      const cosL = Math.max(0.28, Math.cos(lat * Math.PI / 180));
+      const rLat = 5, rLon = Math.min(18, Math.round(rLat / cosL));
+      const cells = [], enemySlots = new Set();
+      for (let dy = -rLat; dy <= rLat; dy++) {
+        const ny = gy + dy;
+        if (ny < 0 || ny >= GRID_H) continue;
+        for (let dx = -rLon; dx <= rLon; dx++) {
+          if ((dx * cosL) * (dx * cosL) + dy * dy > rLat * rLat) continue;
+          const nx = (gx + dx + GRID_W) % GRID_W;
+          if (isKerguelenCell(nx, ny)) continue;
+          const ngi = ny * GRID_W + nx;
+          if (this.world.mask[ngi] !== 1) continue;
+          cells.push(ngi);
+          const o = this.ownerGrid[ngi];
+          if (o > 0 && o !== p.slot) enemySlots.add(o);
+        }
+      }
+      if (enemySlots.size > 0) {
+        const defSlot = Array.from(enemySlots)[0];
+        this.pendingCombat = { atk: p, defSlot, cells, gx, gy };
+        document.getElementById('dice-title').textContent = `⚔️ ${p.name} 進攻 ${this.players[defSlot-1]?.name || '敵軍'}`;
+        document.getElementById('dice-desc').textContent = `範圍內含 ${enemySlots.size} 國敵方領地，2d6 對決（和局攻方勝）。`;
+        document.getElementById('d-atk').textContent = '-';
+        document.getElementById('d-def').textContent = '-';
+        document.getElementById('dice-result').textContent = '';
+        document.getElementById('btn-roll').style.display = 'inline-block';
+        document.getElementById('btn-dice-ok').style.display = 'none';
+        document.getElementById('dice-modal').classList.add('open');
+        return;
+      }
+      const gained = this.applyCapture(cells, p.slot, false);
+      this.apLeft--;
+      this.pulse = { gx, gy, color: PALETTE[p.colorIdx], at: performance.now() };
+      this.pushNews(`${p.name} 宣告領地 +${gained} 格（剩餘 ${this.apLeft} AP）。`);
+      this.texDirty = true;
+      this.updateHUD();
+    } else if (this.action === 'wall') {
+      if (this.apLeft <= 0) { this.toast('本回合 AP 已用完！'); return; }
+      if (this.ownerGrid[gi] !== p.slot || this.world.mask[gi] !== 1) { this.toast('圍牆必須建在自家陸地上！'); return; }
+      const { lat } = gridToLonLat(gx, gy);
+      const rLon = Math.max(2, Math.round(5 / Math.max(0.35, Math.cos(lat * Math.PI / 180))));
+      for (let dx = -rLon; dx <= rLon; dx++) {
+        const nx = (gx + dx + GRID_W) % GRID_W;
+        const ngi = gy * GRID_W + nx;
+        if (this.ownerGrid[ngi] === p.slot) this.wallGrid[ngi] = 1;
+      }
+      this.apLeft--;
+      this.pulse = { gx, gy, color: '#ffffff', at: performance.now() };
+      this.pushNews(`🧱 ${p.name} 築起邊防長牆。`);
+      this.texDirty = true;
+      this.updateHUD();
+    } else if (this.action === 'bridge') {
+      this.handleBridgeClick(p, gx, gy);
+    }
+  }
+
+  applyCapture(cells, slot, fromBridgehead) {
+    let n = 0;
+    for (const gi of cells) {
+      if (this.ownerGrid[gi] !== slot) { this.ownerGrid[gi] = slot; n++; }
+      this.wallGrid[gi] = 0;
+      for (const lm of this.world.landmarks) {
+        if (lm.gi === gi) {
+          const prev = this.landmarkOwner.get(gi);
+          if (prev !== slot) {
+            this.landmarkOwner.set(gi, slot);
+            // 護欄 3：橋頭堡／免費橋佔領不派發免費獎勵
+            if (!fromBridgehead) this.pushNews(`🏛️ 勢力 ${slot} 奪取地標「${lm.zh}」。`);
+          }
+        }
+      }
+    }
+    return n;
+  }
+
+  handleBridgeClick(p, gx, gy) {
+    // 若已存在同方施工中的超長橋，且點擊其終點附近，可於第 2 回合花 1 AP 完成
+    const existing = this.bridgeProjects.find(pr => pr.ownerSlot === p.slot && pr.stepsDone < pr.stepsNeeded && pr.lastRound < this.round);
+    if (!this.bridgeStart) {
+      if (this.bridgesBuiltThisTurn >= this.maxBridgesPerTurn) {
+        this.toast('護欄 3：每回合最多建 1 座橋！');
+        return;
+      }
+      if (this.apLeft <= 0) { this.toast('本回合 AP 已用完！'); return; }
+      if (this.ownerGrid[gy * GRID_W + gx] !== p.slot || this.world.mask[gy * GRID_W + gx] !== 1) {
+        this.toast('請先點選自家岸邊作為橋樑起點！');
+        return;
+      }
+      this.bridgeStart = { gx, gy };
+      this.toast(existing ? '已選起點；或可直接點下方施工中超長橋完成第 2 回合 (1 AP)' : '已選起點，請點對岸（≤32格1回合 / 33–48格2回合各1AP）');
+      this.updateHUD();
+      return;
+    }
+
+    const chk = this.validateBridge(p.slot, this.bridgeStart.gx, this.bridgeStart.gy, gx, gy);
+    if (!chk.valid) { this.toast(chk.msg); this.bridgeStart = null; this.updateHUD(); return; }
+
+    if (this.bridgesBuiltThisTurn >= this.maxBridgesPerTurn) {
+      this.toast('護欄 3：每回合最多建 1 座橋！');
+      this.bridgeStart = null;
+      return;
+    }
+    if (this.apLeft <= 0) { this.toast('本回合 AP 已用完！'); return; }
+
+    const sx = this.bridgeStart.gx, sy = this.bridgeStart.gy;
+    this.bridgeStart = null;
+    this.apLeft--;
+    this.bridgesBuiltThisTurn++;
+
+    if (!chk.isSuper) {
+      this.completeBridge(p.slot, sx, sy, gx, gy, chk.seaCells, false);
+      this.pushNews(`🌉 ${p.name} 建好跨海橋（${chk.dist.toFixed(0)} 格，1 AP）。`);
+    } else {
+      const proj = {
+        id: Date.now().toString(36), ownerSlot: p.slot, sx, sy, ex: gx, ey: gy,
+        seaCells: chk.seaCells, dist: chk.dist, isSuper: true,
+        stepsDone: 1, stepsNeeded: 2, lastRound: this.round
+      };
+      for (const gi of chk.seaCells) this.bridgeGrid[gi] = 1;
+      this.bridgeProjects.push(proj);
+      this.pushNews(`🚧 ${p.name} 開工超長跨洋橋（${chk.dist.toFixed(0)} 格，第 1/2 回合已花 1 AP，下輪再花 1 AP 完工）。`);
+    }
+    this.texDirty = true;
+    this.updateHUD();
+  }
+
+  completeBridge(slot, sx, sy, ex, ey, seaCells, isSuper) {
+    for (const gi of seaCells) { this.bridgeGrid[gi] = 2; this.ownerGrid[gi] = slot; }
+    // 護欄 2：橋頭堡半徑 3 只鋪無主地；大陸/大島不奪地標，僅 <=20 格迷你小島可收服無主地標
+    this.claimRadius(ex, ey, slot, BRIDGEHEAD_R, true);
+    this.pulse = { gx: ex, gy: ey, color: '#38bdf8', at: performance.now() };
+  }
+
+  rollCombatDice() {
+    if (!this.pendingCombat) return;
+    const { atk, defSlot, cells, gx, gy } = this.pendingCombat;
+    const r1 = () => 1 + Math.floor(Math.random() * 6);
+    const atkSum = r1() + r1();
+    const defSum = r1() + r1();
+    document.getElementById('d-atk').textContent = String(atkSum);
+    document.getElementById('d-def').textContent = String(defSum);
+    const win = atkSum >= defSum;
+    if (win) {
+      const gained = this.applyCapture(cells, atk.slot, false);
+      document.getElementById('dice-result').textContent = `🎉 進攻成功！奪取 ${gained} 格領地。`;
+      this.pushNews(`⚔️ ${atk.name} 攻破 ${this.players[defSlot-1]?.name || '敵軍'}（${atkSum} vs ${defSum}）。`);
+    } else {
+      const neutral = cells.filter(gi => this.ownerGrid[gi] === 0);
+      const gained = this.applyCapture(neutral, atk.slot, false);
+      document.getElementById('dice-result').textContent = `🛡️ 守軍守住！僅收編 ${gained} 格無主地。`;
+      this.pushNews(`🛡️ ${this.players[defSlot-1]?.name || '敵軍'} 守住防線（${atkSum} vs ${defSum}）。`);
+    }
+    this.apLeft = Math.max(0, this.apLeft - 1);
+    document.getElementById('btn-roll').style.display = 'none';
+    document.getElementById('btn-dice-ok').style.display = 'inline-block';
+    this.texDirty = true;
+    this.updateHUD();
+  }
+
+  closeDiceModal() {
+    this.pendingCombat = null;
+    document.getElementById('dice-modal').classList.remove('open');
+  }
+
+  endTurn() {
+    if (this.gameOver) return;
+    this.bridgeStart = null;
+    this.turnIndex++;
+    if (this.turnIndex >= this.players.length) {
+      this.turnIndex = 0;
+      this.round++;
+      if (this.round > this.maxRounds) { this.finishGame(); return; }
+    }
+    const p = this.getCurrentPlayer();
+    this.apLeft = this.turnMaxAp;
+    this.bridgesBuiltThisTurn = 0;
+
+    // 護欄 1：檢查本方施工中超長橋是否被斷岸；若完好且為第 2 回合且有 AP，自動提示或由玩家/AI 續建
+    const kept = [];
+    for (const pr of this.bridgeProjects) {
+      if (pr.ownerSlot !== p.slot) { kept.push(pr); continue; }
+      const sGi = pr.sy * GRID_W + pr.sx;
+      if (this.ownerGrid[sGi] !== p.slot) {
+        for (const gi of pr.seaCells) if (this.bridgeGrid[gi] === 1) this.bridgeGrid[gi] = 0;
+        this.pushNews(`💥 護欄 1：${p.name} 起點岸邊失守，超長橋工程中斷！`);
+        continue;
+      }
+      if (pr.stepsDone === 1 && pr.lastRound < this.round && this.apLeft > 0) {
+        // 第 2 回合續建：扣 1 AP 完工
+        this.apLeft--;
+        this.bridgesBuiltThisTurn++;
+        this.completeBridge(p.slot, pr.sx, pr.sy, pr.ex, pr.ey, pr.seaCells, true);
+        this.pushNews(`🌉 ${p.name} 完成第 2/2 回合超長橋（再花 1 AP，已登陸對岸）！`);
+      } else {
+        kept.push(pr);
+      }
+    }
+    this.bridgeProjects = kept;
+    this.texDirty = true;
+    this.updateHUD();
+    this.scheduleBotIfNeeded();
+  }
+
+  scheduleBotIfNeeded() {
+    clearTimeout(this.botTimer);
+    const p = this.getCurrentPlayer();
+    if (!p || !p.isBot || this.gameOver) return;
+    this.botTimer = setTimeout(() => this.runBotStep(), 320);
+  }
+
+  runBotStep() {
+    const p = this.getCurrentPlayer();
+    if (!p || !p.isBot || this.gameOver) return;
+    if (this.apLeft <= 0) { this.endTurn(); return; }
+
+    // 護欄 4：AI 評估超長橋時套用斷橋風險折扣，僅在有餘裕 AP 時嘗試開工
+    let acted = false;
+    if (this.bridgesBuiltThisTurn < this.maxBridgesPerTurn && this.apLeft >= 2 && Math.random() < 0.14) {
+      const plan = this.findBotBridgePlan(p.slot);
+      if (plan) {
+        this.apLeft--;
+        this.bridgesBuiltThisTurn++;
+        if (!plan.isSuper) {
+          this.completeBridge(p.slot, plan.sx, plan.sy, plan.ex, plan.ey, plan.seaCells, false);
+        } else {
+          const proj = {
+            id: Date.now().toString(36) + Math.random(), ownerSlot: p.slot,
+            sx: plan.sx, sy: plan.sy, ex: plan.ex, ey: plan.ey,
+            seaCells: plan.seaCells, dist: plan.dist, isSuper: true,
+            stepsDone: 1, stepsNeeded: 2, lastRound: this.round
+          };
+          for (const gi of plan.seaCells) this.bridgeGrid[gi] = 1;
+          this.bridgeProjects.push(proj);
+        }
+        acted = true;
+      }
+    }
+
+    if (!acted) {
+      const target = this.findBotClaimTarget(p.slot);
+      if (target) {
+        const gx = target % GRID_W, gy = (target - gx) / GRID_W;
+        const { lat } = gridToLonLat(gx, gy);
+        const cosL = Math.max(0.28, Math.cos(lat * Math.PI / 180));
+        const rLat = 4, rLon = Math.min(14, Math.round(rLat / cosL));
+        const cells = [];
+        for (let dy = -rLat; dy <= rLat; dy++) {
+          const ny = gy + dy;
+          if (ny < 0 || ny >= GRID_H) continue;
+          for (let dx = -rLon; dx <= rLon; dx++) {
+            if ((dx * cosL) * (dx * cosL) + dy * dy > rLat * rLat) continue;
+            const nx = (gx + dx + GRID_W) % GRID_W;
+            if (isKerguelenCell(nx, ny)) continue;
+            const ngi = ny * GRID_W + nx;
+            if (this.world.mask[ngi] === 1 && this.ownerGrid[ngi] === 0) cells.push(ngi);
+          }
+        }
+        this.applyCapture(cells, p.slot, false);
+        this.apLeft--;
+      } else {
+        this.apLeft = 0;
+      }
+    }
+
+    this.texDirty = true;
+    this.updateHUD();
+    this.scheduleBotIfNeeded();
+  }
+
+  findBotClaimTarget(slot) {
+    for (let y = 2; y < GRID_H - 2; y += 3) {
+      const row = y * GRID_W;
+      for (let x = 0; x < GRID_W; x += 3) {
+        const gi = row + x;
+        if (this.world.mask[gi] !== 1 || this.ownerGrid[gi] !== 0 || isKerguelenCell(x, y)) continue;
+        if (this.isAdjacentToOwn(x, y, slot)) return gi;
+      }
+    }
+    return null;
+  }
+
+  findBotBridgePlan(slot) {
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const gy = 20 + Math.floor(Math.random() * (GRID_H - 40));
+      const gx = Math.floor(Math.random() * GRID_W);
+      if (this.world.mask[gy * GRID_W + gx] !== 1 || this.ownerGrid[gy * GRID_W + gx] !== slot) continue;
+      const ex = (gx + (Math.random() < 0.5 ? 1 : -1) * (18 + Math.floor(Math.random() * 28)) + GRID_W) % GRID_W;
+      const ey = Math.max(10, Math.min(GRID_H - 10, gy + Math.floor((Math.random() - 0.5) * 18)));
+      const chk = this.validateBridge(slot, gx, gy, ex, ey);
+      if (chk.valid) {
+        // 風險折扣：超長橋需額外加權
+        const score = chk.dist - (chk.isSuper ? 14 : 0);
+        if (score > 8) return { sx: gx, sy: gy, ex, ey, ...chk };
+      }
+    }
+    return null;
+  }
+
+  finishGame() {
+    this.gameOver = true;
+    const stats = this.computeScores();
+    const html = stats.map((s, idx) =>
+      `<div class="lb-row"><span>#${idx+1} ${s.name}</span><b>${s.score.toFixed(1)} 分（${s.cells} 格·🏛${s.lms}）</b></div>`
+    ).join('');
+    document.getElementById('gameover-summary').innerHTML = html;
+    document.getElementById('gameover-modal').classList.add('open');
+  }
+
+  computeScores() {
+    const counts = new Int32Array(12);
+    for (let i = 0; i < GRID_W * GRID_H; i++) {
+      const o = this.ownerGrid[i];
+      if (o > 0) counts[o]++;
+    }
+    return this.players.map(p => {
+      let lms = 0, lmPts = 0;
+      for (const lm of this.world.landmarks) {
+        if (this.ownerGrid[lm.gi] === p.slot) { lms++; lmPts += (lm.pts || 2); }
+      }
+      const pct = (counts[p.slot] / Math.max(1, this.world.totalLand)) * 100;
+      return { slot: p.slot, name: p.name, colorIdx: p.colorIdx, cells: counts[p.slot], lms, score: pct * 1.4 + lmPts };
+    }).sort((a, b) => b.score - a.score);
+  }
+
+  pushNews(msg) {
+    this.news.unshift(msg);
+    if (this.news.length > 10) this.news.pop();
+  }
+
+  toast(msg) {
+    const wrap = document.getElementById('toast-wrap');
+    if (!wrap) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => el.remove(), 2400);
+  }
+
+  updateHUD() {
+    const p = this.getCurrentPlayer();
+    if (!p) return;
+    const badge = document.getElementById('turn-badge');
+    badge.textContent = `第 ${this.round}/${this.maxRounds} 輪 · ${p.name}${p.isBot ? ' (AI)' : ''}`;
+    badge.style.background = PALETTE[p.colorIdx];
+    badge.style.color = p.colorIdx === 5 ? '#0f172a' : '#fff';
+    document.getElementById('ap-txt').textContent = `AP: ${this.apLeft}/${this.turnMaxAp}`;
+    document.getElementById('bridge-lim-txt').textContent = `本輪建橋: ${this.bridgesBuiltThisTurn}/${this.maxBridgesPerTurn}`;
+    document.getElementById('bridge-hint').textContent = this.bridgeStart
+      ? `已選起點 (${this.bridgeStart.gx},${this.bridgeStart.gy}) · 點對岸（≤32格1回合 / 33–48格2回合各1AP）`
+      : '左鍵拖曳轉球 · 點擊陸地宣告（跨換日線互通·每回合限建1橋）';
+
+    const scores = this.computeScores();
+    document.getElementById('lb-list').innerHTML = scores.map((s, i) =>
+      `<div class="lb-row ${s.slot === p.slot ? 'active-turn' : ''}" style="border-left-color:${PALETTE[s.colorIdx]}">
+        <span>#${i+1} ${s.name}</span><b>${s.score.toFixed(1)}</b>
+      </div>`
+    ).join('');
+
+    const projEl = document.getElementById('proj-list');
+    if (this.bridgeProjects.length === 0) {
+      projEl.innerHTML = '<div style="font-size:10px; color:#94a3b8;">暫無施工中跨洋橋</div>';
+    } else {
+      projEl.innerHTML = this.bridgeProjects.map(pr =>
+        `<div class="proj-item">${this.players[pr.ownerSlot-1]?.name || ''} · ${pr.dist.toFixed(0)}格 · 進度 ${pr.stepsDone}/${pr.stepsNeeded}（各1AP）</div>`
+      ).join('');
+    }
+
+    document.getElementById('news-list').innerHTML = this.news.slice(0, 4).map(m => `<div>• ${m}</div>`).join('');
+  }
+}
+
+window.globeApp = null;
+window.worldGame = new WorldTurnGame();
+window.globeApp = window.worldGame;
+
+</script>
+</body>
+</html>
