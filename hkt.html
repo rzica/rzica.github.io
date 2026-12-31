@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script type='text/javascript' nonce='xbhTC2+/NJx1egTuLCr+4w==' src='https://contribution.usercontent.google.com/Z5lmDJWI6wj2OT0nRiopr6hGzNJ1kDpq7NO498waFIp5OFRlFyi7OJp_aHIJDmQK26i3sDx-aknTtW9uXp7dqQ9Zu4nxxSlY7QURnql0jOAsTuxVJA5yqxsmJZwRugRzme077usWzY4k9XqG-UF8hSR6cpyWvDBggXgfJMhpT-w-GyhBvoQmN_QV6iR4AvDA3RD8pojiKlZA0mYaRfGqEyJzv6K8tgdoEdkrNQL2Qktm4HLKy0R4NPfPX3Vd5tXySJ5ULmjryFgFmtInnGq_yduI3zkUz_sOipLlIptvDUFslPX7GcoaCQ6Z9-RjWmv9u0_-6WilTwO3uc66ulN7qmkQfHOgJkb0a_xlQqM3xvV0swgrJjr60ehbvk9cY5MMd43hrYOC9974dFTOpVeC2nphl1JGUbSUOBGqRf0hoBS0OFYotWwTtf8OQh7Lb617HPTz2JmbUQ-A0CSAb4KnZL1ycsFxqc7zjvYGT5TUHeJRs_GddwV_JA7XKgVNs2FAjYa_Ek6OrhneUfhrnqr0Lltm3ryDaCjI71ajoJ576fV_iHLWnwa9Bzdfly952seMLMdlQW-qv4zaD8f6w2mQWV-0MvUHSH-PheDVMx5N9F67GXBk5tATD6ZhwiFs00Boi94chgm7itW0tvHZ1T9CwbySKSIp08GwSxEHF70-gP87F05iGWOklfc5S7wh2UMTU7Mvii79y8fB5uEfkdMDOLydHoVqIoNFQ_RzZX8qNjM'></script>
+<head><script type='text/javascript' nonce='fp//Acz6Gxa40XdQzXImtQ==' src='https://contribution.usercontent.google.com/jHnvknsPcLGZJ0zIDdRzzTSq0NC8Papwe5ymaWIn3OEYTbHQS4lbioL8d-mrWPDzKo2owWJ74XbYZaR-SRukW9QModv3jMfkD5iv7PAtuL8jl32gCCsO6OpjEGa_iTgwy17TPNuRTHmBCQwiV82M1zC50JD_21V6SPOJ6R44DRoaPHq8LuA37DVmdtdzvWcNu2SiUzz4hQIVAilD3GILgNp6vr5LpRobgo3a1bEekKeedA5gzp7AVnCbd_zX6nJ_KuLkp3c2vXRkez_mDle-34_KVwiWI6g_lyIVdKRkFqQZNcgayLnP32tBKRCV8hp1FiAPuuF4ZuplnIHLSy9Hwx99ZFq7p-azhh4H8b31FY7mfjPod3LoiWeJja7TzxEYFf7gsakbSMwc6DXyTLrVyQCx4nNTEbZjNwIZhEPkUXTo7LElZcrCoLFlKH8wiUNk7NboTJkkKpXwJMGFpipxuRCk2vUdHpk1SxrW_C0NjUeKtRMHUTSI64dZHgZO__MT1C8SvmNTc8UeMRq80WbEBheqTig3EFefgg0g4j0Yk0ikuLgW68S9st3tr6dNF2qcWsxq93gpiyPT2cXTjy7GtFc6bFEWgWTsC-0Y9WEKLaq5zjpiNzZYHo97yUBPHnCb_gYMeMUzKrB0_99E-CxJ6a7aaGrOTtCPzkE2A2OqIqai5PFQC6gxh4OYPoWVy0jWioZYUhJhxQEc18oSOmFfcrrzQ9lJ_8n8GOEHrqT5Jms'></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>香港回合制爭霸戰 v44 - 右側精簡介面＋3D高低視角＋寫實海洋生態</title>
+    <title>香港回合制爭霸戰 v45 - 小島橋頭堡解禁＋精細3D香港</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -1326,6 +1326,7 @@
         const BRIDGEHEAD_RADIUS = 3;          // 橋樑完工自動於對岸建立半徑 3 格無主陸地橋頭堡（免分段，1 行動完工）
         const LANDMARK_GI_SET = new Set();    // 啟動後寫入所有地標格索引，禁止橋頭堡直接佔領地標
         const SMALL_ISLAND_THRESHOLD = 300;   // 所屬島嶼總陸地 < 300 格視為小離島
+        const TINY_ISLAND_BRIDGE_THRESHOLD = 20; // 面積 ≤ 20 格的小島（如 20 格的塔門），解除地標附近不可建橋頭堡限制
         const NARROW_SPAWN_RATIO = 0.35;      // 起點陸地面積 < 滿圓 35% 視為狹窄堤壩地形
 
         const HK_HERO_GROUPS = {"政治": ["砵甸乍", "戴維斯", "文咸", "寶靈", "羅便臣", "麥當奴", "堅尼地", "軒尼詩", "寶雲", "德輔", "卜力", "盧吉", "梅含理", "司徒拔", "金文泰", "貝璐", "郝德傑", "羅富國", "楊慕琦", "葛量洪", "柏立基", "戴麟趾", "麥理浩", "尤德", "衛奕信", "彭定康", "董建華", "曾蔭權", "梁振英", "林鄭月娥", "李家超", "陳方安生", "許仕仁", "唐英年", "張建宗", "陳國基", "曾俊華", "陳茂波", "鍾士元", "利銘澤", "簡悅強", "鄧蓮如", "范徐麗泰", "曾鈺成", "梁君彥", "葉劉淑儀", "田北俊", "司徒華", "李柱銘", "吳靄儀", "劉慧卿", "何俊仁", "余若薇", "梁家傑", "黃毓民", "陳偉業", "梁國雄", "孫中山", "何啟", "伍廷芳"], "樂壇": ["許冠傑", "羅文", "林子祥", "譚詠麟", "張國榮", "梅艷芳", "徐小鳳", "甄妮", "葉麗儀", "關正傑", "鄭少秋", "汪明荃", "陳百強", "葉振棠", "顧嘉煇", "黃霑", "黎小田", "鄭國江", "盧國沾", "潘偉源", "林夕", "黃偉文", "雷頌德", "伍樂城", "陳輝陽", "張學友", "劉德華", "黎明", "郭富城", "黃家駒", "黃貫中", "黃家強", "葉世榮", "黃耀明", "劉以達", "林憶蓮", "王菲", "葉蒨文", "陳慧嫻", "關淑怡", "彭羚", "鄭秀文", "楊千嬅", "容祖兒", "陳奕迅", "古巨基", "李克勤", "許志安", "蘇永康", "梁漢文", "張衛健", "鄭伊健", "陳小春", "謝霆鋒", "梁詠琪", "張敬軒", "方大同", "王菀之", "謝安琪", "藍奕邦", "側田", "衛蘭", "周柏豪", "陳柏宇", "許廷鏗", "林家謙", "姜濤", "盧瀚霆", "柳應廷", "鄧紫棋"], "影視": ["李小龍", "成龍", "洪金寶", "元彪", "周星馳", "周潤發", "梁朝偉", "梁家輝", "劉青雲", "吳鎮宇", "黃秋生", "任達華", "張家輝", "古天樂", "吳彥祖", "曾志偉", "許冠文", "許冠英", "午馬", "林正英", "吳孟達", "羅家英", "黃子華", "鄭裕玲", "趙雅芝", "鍾楚紅", "張曼玉", "關之琳", "李嘉欣", "周慧敏", "朱茵", "邱淑貞", "吳君如", "袁詠儀", "蔡少芬", "張栢芝", "宣萱", "佘詩曼", "胡杏兒", "鍾嘉欣", "楊怡", "黎姿", "鄧萃雯", "惠英紅", "葉德嫻", "鮑起靜", "羅蘭", "薛家燕", "沈殿霞", "歐陽震華", "陶大宇", "吳啟華", "羅嘉良", "溫兆倫", "黃日華", "苗僑偉", "湯鎮業", "呂良偉", "萬梓良", "黎耀祥", "郭晉安", "馬國明", "陳豪", "林峯", "黃宗澤", "吳卓羲", "許紹雄", "秦沛", "姜大衛", "狄龍", "爾冬陞", "王家衛", "杜琪峯", "徐克", "吳宇森", "許鞍華", "陳可辛", "劉偉強", "邵逸夫", "甄子丹"], "網紅": ["達哥", "大J", "笑波子", "Ming仔", "伍公子", "熊仔頭", "藍仔頭", "游學修", "許賢", "蘇致豪", "岑珈其", "程人富", "吳冰", "蔡曉童", "鄧麗英", "朱Mic", "床哥", "雞翼", "良少", "米爺", "馬田", "煮家男人", "星星師傅", "托哥", "司徒夾帶", "杜小喬", "林芊妤", "倪晨曦", "鄭中基", "杜汶澤", "陳志雲", "林海峰", "葛民輝", "森美", "小儀", "少爺占", "當奴", "阿正", "盧覓雪", "梁思浩", "查小欣", "車淑梅", "鍾培生", "林作", "伍家謙"], "各界": ["李麗珊", "張家朗", "江旻憓", "何詩蓓", "李慧詩", "黃金寶", "傅家俊", "吳安儀", "李惠堂", "胡國雄", "尹志強", "歐鎧淳", "石偉雄", "劉慕裳", "陳肇麒", "金庸", "倪匡", "亦舒", "張愛玲", "劉以鬯", "西西", "也斯", "董橋", "陶傑", "王澤", "馬榮成", "黃玉郎", "蔡瀾", "麥家碧", "靳埭強", "陳幼堅", "葉問", "黃飛鴻", "李嘉誠", "李兆基", "鄭裕彤", "郭得勝", "霍英東", "何鴻燊", "包玉剛", "利希慎", "鄧肇堅", "高錕", "袁國勇", "崔琦"]};
@@ -7299,7 +7300,7 @@
                             ? `🧱 你有 ${p.freeWalls} 次免費長牆！每組可鋪 2 段薄牆（滾輪縮放／右鍵或 R 轉 45°）`
                             : '🧱 單層薄長牆（1 行動鋪 2 段，守方 +1 骰；滾輪縮放／右鍵或 R 可 45° 旋轉）'),
                     bridge: this.bridgeStart
-                        ? `🌉 已選起點！點純海域對岸（限 ${this.getMaxBridgeDist()} 格內、不可接地標）`
+                        ? `🌉 已選起點！點純海域對岸（限 ${this.getMaxBridgeDist()} 格內、地標旁限 ≤20 格小島）`
                         : `🌉 點自家岸邊建橋（純海域、限 ${this.getMaxBridgeDist()} 格內、1 行動一次完工）`
                 };
                 const hintsMobile = {
@@ -8924,14 +8925,18 @@
                     }
                 }
 
-                // 規則 3：不得直接接地標（終點、著陸岸點及其半徑 3 格橋頭堡範圍均不可觸及任何地標）
-                const bhR2 = BRIDGEHEAD_RADIUS * BRIDGEHEAD_RADIUS + 1;
-                for (let i = 0; i < HK_LANDMARKS.length; i++) {
-                    const lm = HK_LANDMARKS[i];
-                    const dLand2 = (landGx - lm.gx) * (landGx - lm.gx) + (landGy - lm.gy) * (landGy - lm.gy);
-                    const dEnd2  = (ex - lm.gx) * (ex - lm.gx) + (ey - lm.gy) * (ey - lm.gy);
-                    if (dLand2 <= bhR2 || dEnd2 <= bhR2) {
-                        return { valid: false, reason: 'near_landmark', lmName: lm.zh, msg: `橋樑不可直接接連地標「${lm.zh}」（須保持至少 4 格距離）！` };
+                // 規則 3：不得直接接地標（終點、著陸岸點及其半徑 3 格橋頭堡範圍均不可觸及任何地標；面積 ≤ 20 格的小島解除此限制）
+                const isTinyLandingIsland = (HK_MAP.compSize[landGi] || 0) <= TINY_ISLAND_BRIDGE_THRESHOLD;
+                if (!isTinyLandingIsland) {
+                    const bhR2 = BRIDGEHEAD_RADIUS * BRIDGEHEAD_RADIUS + 1;
+                    for (let i = 0; i < HK_LANDMARKS.length; i++) {
+                        const lm = HK_LANDMARKS[i];
+                        if ((HK_MAP.compSize[lm.gi] || 0) <= TINY_ISLAND_BRIDGE_THRESHOLD) continue;
+                        const dLand2 = (landGx - lm.gx) * (landGx - lm.gx) + (landGy - lm.gy) * (landGy - lm.gy);
+                        const dEnd2  = (ex - lm.gx) * (ex - lm.gx) + (ey - lm.gy) * (ey - lm.gy);
+                        if (dLand2 <= bhR2 || dEnd2 <= bhR2) {
+                            return { valid: false, reason: 'near_landmark', lmName: lm.zh, msg: `橋樑不可直接接連地標「${lm.zh}」（須保持至少 4 格距離）！` };
+                        }
                     }
                 }
 
@@ -8979,7 +8984,7 @@
                     }
                     this.bridgeStart = { gx: sg, gy: sy };
                     this.lockedPreview = null;
-                    this.toast(`已選定起點！請點純海域對岸（限 ${this.getMaxBridgeDist()} 格內、不可接地標）`, 'info');
+                    this.toast(`已選定起點！請點純海域對岸（限 ${this.getMaxBridgeDist()} 格內、≤20 格小島可近地標建橋頭堡）`, 'info');
                     this.updateHUD();
                     return;
                 }
