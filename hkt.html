@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script type='text/javascript' nonce='fp//Acz6Gxa40XdQzXImtQ==' src='https://contribution.usercontent.google.com/jHnvknsPcLGZJ0zIDdRzzTSq0NC8Papwe5ymaWIn3OEYTbHQS4lbioL8d-mrWPDzKo2owWJ74XbYZaR-SRukW9QModv3jMfkD5iv7PAtuL8jl32gCCsO6OpjEGa_iTgwy17TPNuRTHmBCQwiV82M1zC50JD_21V6SPOJ6R44DRoaPHq8LuA37DVmdtdzvWcNu2SiUzz4hQIVAilD3GILgNp6vr5LpRobgo3a1bEekKeedA5gzp7AVnCbd_zX6nJ_KuLkp3c2vXRkez_mDle-34_KVwiWI6g_lyIVdKRkFqQZNcgayLnP32tBKRCV8hp1FiAPuuF4ZuplnIHLSy9Hwx99ZFq7p-azhh4H8b31FY7mfjPod3LoiWeJja7TzxEYFf7gsakbSMwc6DXyTLrVyQCx4nNTEbZjNwIZhEPkUXTo7LElZcrCoLFlKH8wiUNk7NboTJkkKpXwJMGFpipxuRCk2vUdHpk1SxrW_C0NjUeKtRMHUTSI64dZHgZO__MT1C8SvmNTc8UeMRq80WbEBheqTig3EFefgg0g4j0Yk0ikuLgW68S9st3tr6dNF2qcWsxq93gpiyPT2cXTjy7GtFc6bFEWgWTsC-0Y9WEKLaq5zjpiNzZYHo97yUBPHnCb_gYMeMUzKrB0_99E-CxJ6a7aaGrOTtCPzkE2A2OqIqai5PFQC6gxh4OYPoWVy0jWioZYUhJhxQEc18oSOmFfcrrzQ9lJ_8n8GOEHrqT5Jms'></script>
+<head><script type='text/javascript' nonce='f1Z1tLwoiuq2xE223SrQmQ==' src='https://contribution.usercontent.google.com/eKaaKufPitBl1xOkRoG-hezlkT6T8QI6TfqEOdF1q3Rx97qe0QU4-nqxisDXZMDv6gXEFk0PR3FjzE5GYHv0UdH22ZijbDsTCvY_b0VMMfhBZEyiEQVY1g4aN_exTCVywBgrzJ7oBknVqOqoWiBjrnQDo1STkSPC4GtF5O3A2mwD5qVONzr0q2Kk5rnzhzKBmOoZeY8XpYXSeJmHgE-y4DhSjxeEd0T12Md4-1q-wWvK9S5vVaH--8LcJ3fZRWVhEo1WPIODx_ENGLMrWM3EN2tebNWhfsd8yj6zCbL1kYRGRTJXqdaAVYS2AB6QunWT8ByuQiMjUsXdaY0BaQh4Va6TJrpq4QIYqN_B4W1ubxL17XM-j73Ork2BARb916xty82h_ZCQJduuuP6XpbBYJlKD-f_7TJ0HyQIDLGg3xgnnY1BnV6uEQ3DW4Ib8v61m7IFE7sl-HpmljUq-WYva_f2mGCwep7p7d75z_mOaIY5E-6vBHN5eDor8BF3eek7JDZZfDbIbkXbpGyj2RVeUmKZIw5IWokGTBqb7TJ_2yIoYq6LfePbV7cCF3IA29ZCptkgvPs4t1pSSm3o-pjFapOzjOPLiv6PimPfCACAn-fS7nkntQMs16pcZIkmicGlyMmLfLL9rQTxykfBl66uM5s5_vESi4y_fpcZxODVs34A-oTVNKuBqahPm-F1OujwlpuH1lg28A4w4zo8d9ZMR-meux7_Tl_aMO9VZuBEmK7Y'></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>香港回合制爭霸戰 v45 - 小島橋頭堡解禁＋精細3D香港</title>
+    <title>香港回合制爭霸戰 v46 - 修復擲骰視窗消失＋聯機戰果必達</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -470,9 +470,9 @@
             <p id="dice-result-text" class="text-xs sm:text-sm font-black text-white min-h-[24px] mb-3 leading-relaxed"></p>
 
             <div class="flex gap-2 justify-center">
-                <button id="btn-dice-roll" onclick="app.executeDiceRoll()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm sm:text-base btn-3d">🎲 擲骰進攻！</button>
-                <button id="btn-dice-cancel" onclick="app.cancelDiceModal()" class="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm">取消</button>
-                <button id="btn-dice-close" onclick="app.closeDiceModalAfterResult()" class="hidden flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm sm:text-base btn-3d">確定</button>
+                <button type="button" id="btn-dice-roll" onclick="app.executeDiceRoll()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm sm:text-base btn-3d">🎲 擲骰進攻！</button>
+                <button type="button" id="btn-dice-cancel" onclick="app.cancelDiceModal()" class="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm">取消</button>
+                <button type="button" id="btn-dice-close" onclick="app.closeDiceModalAfterResult()" class="hidden flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm sm:text-base btn-3d">確定</button>
             </div>
         </div>
     </div>
@@ -4999,6 +4999,10 @@
                 this.wildlife = null;
                 this._lastDisturbedPulse = null;
                 this.pendingDice = null;
+                this.diceResultShownAt = 0;
+                this.lastDiceResult = null;
+                this.lastHandledDiceId = '';
+                this.deferredRemoteFinish = false;
                 this.pendingRewardQueue = [];
                 this.pendingRewardAfterCb = null;
 
@@ -5576,6 +5580,9 @@
                 this.stopGameClock();
                 this.isTransitioningTurn = false;
                 this.pendingDice = null;
+                this.lastDiceResult = null;
+                this.lastHandledDiceId = '';
+                this.deferredRemoteFinish = false;
                 this.pendingRewardQueue = [];
                 this.pendingRewardAfterCb = null;
                 document.getElementById('dice-modal').classList.add('hidden');
@@ -5952,6 +5959,9 @@
                 this.stopGameClock();
                 this.isTransitioningTurn = false;
                 this.pendingDice = null;
+                this.lastDiceResult = null;
+                this.lastHandledDiceId = '';
+                this.deferredRemoteFinish = false;
                 this.pendingRewardQueue = [];
                 this.pendingRewardAfterCb = null;
                 this.remotePendingReward = null;
@@ -9105,7 +9115,17 @@
 
             // ==================== 擲骰系統（2d6 vs 2d6，和局攻方勝，失敗仍獲無主地） ====================
             openDiceModal(atk, def, cells, hasEnemyWall, gx, gy) {
-                this.pendingDice = { atk, def, cells, hasEnemyWall, gx, gy };
+                if (!atk || !def) return;
+                this.stopDiceAnimation();
+                this.diceResultShownAt = 0;
+                this.pendingDice = {
+                    atk, def, cells, hasEnemyWall, gx, gy,
+                    shape: this.claimShape,
+                    rot: this.claimRotation,
+                    actionId: 0,
+                    waitingRemote: false,
+                    resolved: false
+                };
                 document.getElementById('dice-atk-name').textContent = `${atk.avatar} ${atk.name}`;
                 document.getElementById('dice-def-name').textContent = `${def.avatar} ${def.name}`;
                 document.getElementById('dice-atk-row').innerHTML = '';
@@ -9285,6 +9305,7 @@
                     } else {
                         this.diceAnimTimerId = null;
                         this.isRollingDice = false;
+                        this.diceResultShownAt = performance.now();
                         const atkSum = atkRolls.reduce((a, b) => a + b, 0);
                         const defSum = defRolls.reduce((a, b) => a + b, 0);
                         const atkWin = atkSum >= defSum;
@@ -9293,7 +9314,12 @@
                         document.getElementById('dice-atk-sum').textContent = `總點數：${atkSum}`;
                         document.getElementById('dice-def-sum').textContent = `總點數：${defSum}`;
                         sfx.play(atkWin ? 'battleWin' : 'battleLose');
-                        if (onLanded) onLanded();
+                        try {
+                            if (onLanded) onLanded();
+                        } finally {
+                            const closeBtn = document.getElementById('btn-dice-close');
+                            if (closeBtn && this.pendingDice) closeBtn.classList.remove('hidden');
+                        }
                     }
                 };
                 runStep();
@@ -9362,7 +9388,7 @@
             }
 
             executeDiceRoll() {
-                if (!this.pendingDice || this.isRollingDice) return;
+                if (!this.pendingDice || this.isRollingDice || this.pendingDice.waitingRemote || this.pendingDice.resolved) return;
                 const { atk, def, cells, hasEnemyWall, gx, gy } = this.pendingDice;
                 const availHeroes = atk.heroList || [];
                 const useHero = document.getElementById('dice-use-hero').checked && availHeroes.length > 0;
@@ -9388,19 +9414,20 @@
                 const atkCount = BASE_ATK_DICE + (deployedHero ? 1 : 0) + (deployedSubHero ? 1 : 0);
                 const defCount = BASE_DEF_DICE + (hasEnemyWall ? 1 : 0);
 
-                // 若為聯機房客：即時播放滾動動畫並發送進攻指令交由房主權威擲骰
+                // 若為聯機房客：即時播放滾動動畫並發送進攻指令交由房主權威擲骰（鎖定當初開窗的形狀與角度）
                 if (this.isRemoteGuest()) {
                     const rollBtn = document.getElementById('btn-dice-roll');
                     if (rollBtn) { rollBtn.disabled = true; rollBtn.textContent = '🎲 連線擲骰中…'; }
                     document.getElementById('dice-hero-toggle-wrap')?.classList.add('hidden');
                     document.getElementById('btn-dice-cancel')?.classList.add('hidden');
                     this.pendingDice.waitingRemote = true;
+                    this.pendingDice.actionId = this.clientActionSeq + 1;
                     this.startRemoteDiceSpin(atkCount, defCount);
                     this.sendGuestAction({
                         cmd: 'attack',
                         gx, gy,
-                        shape: this.claimShape,
-                        rot: this.claimRotation,
+                        shape: this.pendingDice.shape || this.claimShape,
+                        rot: this.pendingDice.rot ?? this.claimRotation,
                         useHero: !!deployedHero,
                         heroIdx: deployedIdx,
                         useSubHero: !!deployedSubHero,
@@ -9455,10 +9482,14 @@
                     }
                     this.mapDirty = true;
 
-                    // 聯機房主若親自進攻，廣播戰果 Toast 給全場玩家
+                    if (this.pendingDice) this.pendingDice.resolved = true;
+
+                    // 聯機房主若親自進攻，廣播戰果給全場玩家並寫入 lastDiceResult
                     if (this.playMode === 'online' && this.isHost) {
-                        this.mqttPublish('to_all', {
+                        const hostDicePayload = {
                             type: 'dice_result',
+                            id: `h_${this.stateSeq + 1}_${atk.slot}_${Date.now()}`,
+                            actionId: 0,
                             atkSlot: atk.slot,
                             atkClientId: atk.clientId,
                             atkRolls, defRolls, atkSum, defSum,
@@ -9466,8 +9497,11 @@
                             tie: atkSum === defSum,
                             neutralCount: success ? 0 : cells.filter(c => this.ownerGrid[c] === atk.slot).length,
                             heroReportHtml,
-                            toastText: `${success ? '⚔️' : '🛡️'} ${atk.avatar}${atk.name} 攻打 ${def?.avatar || ''}${def?.name || '敵軍'}（${atkSum} vs ${defSum}）${success ? '奪地成功！' : '攻勢受阻'}`
-                        });
+                            toastText: `${success ? '⚔️' : '🛡️'} ${atk.avatar}${atk.name} 攻打 ${def?.avatar || ''}${def?.name || '敵軍'}（${atkSum} vs ${defSum}）${success ? '奪地成功！' : '攻勢受阻'}`,
+                            at: Date.now()
+                        };
+                        this.lastDiceResult = hostDicePayload;
+                        this.mqttPublish('to_all', hostDicePayload);
                     }
 
                     document.getElementById('btn-dice-close').classList.remove('hidden');
@@ -9476,14 +9510,23 @@
 
             closeDiceModalAfterResult() {
                 if (this.isRollingDice) return;
+                if (this.pendingDice && this.pendingDice.waitingRemote) return;
+                // 防止連點「擲骰進攻」時於同位置誤觸剛浮現的「確定」鍵而瞬間關窗
+                if (this.diceResultShownAt && (performance.now() - this.diceResultShownAt) < 260) return;
                 this.stopDiceAnimation();
                 const info = this.pendingDice;
                 this.pendingDice = null;
+                this.diceResultShownAt = 0;
                 const rollBtn = document.getElementById('btn-dice-roll');
                 if (rollBtn) { rollBtn.disabled = false; rollBtn.textContent = '🎲 擲骰進攻！'; }
                 document.getElementById('dice-modal').classList.add('hidden');
                 if (!info) return;
                 if (this.isRemoteGuest()) {
+                    if (this.deferredRemoteFinish) {
+                        this.deferredRemoteFinish = false;
+                        this.finishGame(true);
+                        return;
+                    }
                     // 房主已經完成扣點並廣播新狀態；若尚有待領地標獎勵則順勢顯示
                     this.syncGuestPendingRewardModal();
                     this.updateHUD();
@@ -11888,6 +11931,9 @@
                 this.lastAppliedSeq = -1;
                 this.pendingActionId = 0;
                 this.lastActionIds = {};
+                this.lastDiceResult = null;
+                this.lastHandledDiceId = '';
+                this.deferredRemoteFinish = false;
                 const selB = document.getElementById('home-broker-select');
                 if (selB) {
                     const bi = parseInt(selB.value, 10);
@@ -12113,6 +12159,9 @@
                 this.stopGameClock();
                 this.gameOver = false;
                 this.pendingDice = null;
+                this.lastDiceResult = null;
+                this.lastHandledDiceId = '';
+                this.deferredRemoteFinish = false;
                 this.pendingRewardQueue = [];
                 this.remotePendingReward = null;
                 document.getElementById('dice-modal').classList.add('hidden');
@@ -12417,6 +12466,7 @@
                     lastPulse: this.lastPulse,
                     remotePendingReward: this.remotePendingReward,
                     lastActionIds: this.lastActionIds,
+                    lastDiceResult: this.lastDiceResult,
                     ownerRLE: encodeRLE(this.ownerGrid),
                     wallRLE: encodeRLE(this.wallGrid),
                     bridgeRLE: encodeRLE(this.bridgeGrid)
@@ -12670,8 +12720,10 @@
 
                     const toastText = `${success ? '⚔️' : '🛡️'} ${p.avatar}${p.name} 攻打 ${def.avatar}${def.name}（${atkSum} vs ${defSum}）${success ? '奪地成功！' : '攻勢受阻'}`;
                     this.toast(toastText, success ? 'warning' : 'info');
-                    this.mqttPublish('to_all', {
+                    const dicePayload = {
                         type: 'dice_result',
+                        id: `g_${this.stateSeq + 1}_${cid || p.slot}_${actId}_${Date.now()}`,
+                        actionId: actId,
                         atkSlot: p.slot,
                         atkClientId: p.clientId,
                         atkRolls, defRolls, atkSum, defSum,
@@ -12679,8 +12731,11 @@
                         tie: atkSum === defSum,
                         neutralCount,
                         heroReportHtml,
-                        toastText
-                    });
+                        toastText,
+                        at: Date.now()
+                    };
+                    this.lastDiceResult = dicePayload;
+                    this.mqttPublish('to_all', dicePayload);
 
                     this.triggerLandmarkRewardsOrConsume(p, capturedLms, 1);
                 }
@@ -12736,16 +12791,27 @@
                     return false;
                 }
                 if (this.ackTimeoutId) clearTimeout(this.ackTimeoutId);
+                // 4 秒若未收到回應先靜默請求同步（保留擲骰視窗）；8.5 秒仍無回應才解鎖防卡死
                 this.ackTimeoutId = setTimeout(() => {
                     if (this.awaitingHostAck && this.pendingActionId === actId) {
-                        this.awaitingHostAck = false;
-                        this.pendingActionId = 0;
-                        this.clearStuckRemoteDiceModal();
-                        this.syncGuestPendingRewardModal();
-                        this.requestManualSync();
-                        this.updateHUD();
+                        this.mqttPublish('to_host', {
+                            type: 'sync_req',
+                            clientId: this.myClientId,
+                            name: this.myName,
+                            avatar: this.myAvatar
+                        });
+                        this.ackTimeoutId = setTimeout(() => {
+                            if (this.awaitingHostAck && this.pendingActionId === actId) {
+                                this.awaitingHostAck = false;
+                                this.pendingActionId = 0;
+                                this.clearStuckRemoteDiceModal();
+                                this.syncGuestPendingRewardModal();
+                                this.requestManualSync();
+                                this.updateHUD();
+                            }
+                        }, 4500);
                     }
-                }, 4500);
+                }, 4000);
                 return true;
             }
 
@@ -12803,32 +12869,49 @@
                     return;
                 }
                 if (msg.type === 'dice_result') {
-                    if (msg.atkClientId === this.myClientId && this.pendingDice && this.pendingDice.waitingRemote) {
-                        this.pendingDice.waitingRemote = false;
-                        const atkR = msg.atkRolls || [1, 1];
-                        const defR = msg.defRolls || [1, 1];
-                        this.animateDiceRoll(atkR, defR, () => {
-                            if (!this.pendingDice) return;
-                            const resEl = document.getElementById('dice-result-text');
-                            if (msg.success) {
-                                const tieTxt = msg.tie ? '（和局，進攻方勝）' : '';
-                                resEl.innerHTML = `<div class="text-emerald-300">🎉 進攻成功${tieTxt}！奪取對方領地（圍牆已消耗，橋樑保留）</div>${msg.heroReportHtml || ''}`;
-                            } else if (msg.neutralCount > 0) {
-                                resEl.innerHTML = `<div class="text-rose-300">🛡️ 進攻失敗，但已獲得範圍內的 ${msg.neutralCount} 格無主地</div>${msg.heroReportHtml || ''}`;
-                            } else {
-                                resEl.innerHTML = `<div class="text-rose-300">🛡️ 進攻失敗！防守方守住陣地</div>${msg.heroReportHtml || ''}`;
-                            }
-                            document.getElementById('btn-dice-close').classList.remove('hidden');
-                        }, true);
-                    } else if (msg.toastText) {
-                        sfx.play(msg.success ? 'battleWin' : 'battleLose');
-                        this.toast(msg.toastText, msg.success ? 'warning' : 'info');
-                    }
+                    this.playRemoteDiceResult(msg);
                     return;
                 }
                 if (msg.type === 'state_sync') {
                     this.applyRemoteGameState(msg);
                 }
+            }
+
+            playRemoteDiceResult(msg) {
+                if (!msg || typeof msg !== 'object') return false;
+                const resKey = msg.id || `${msg.atkClientId || ''}_${msg.actionId || 0}_${msg.at || 0}`;
+                if (resKey && this.lastHandledDiceId === resKey) return true;
+
+                if (msg.atkClientId === this.myClientId && this.pendingDice && this.pendingDice.waitingRemote) {
+                    if (resKey) this.lastHandledDiceId = resKey;
+                    this.pendingDice.waitingRemote = false;
+                    this.pendingDice.resolved = true;
+                    document.getElementById('dice-modal')?.classList.remove('hidden');
+                    const atkR = Array.isArray(msg.atkRolls) && msg.atkRolls.length > 0 ? msg.atkRolls : [1, 1];
+                    const defR = Array.isArray(msg.defRolls) && msg.defRolls.length > 0 ? msg.defRolls : [1, 1];
+                    this.animateDiceRoll(atkR, defR, () => {
+                        if (!this.pendingDice) return;
+                        const resEl = document.getElementById('dice-result-text');
+                        if (msg.success) {
+                            const tieTxt = msg.tie ? '（和局，進攻方勝）' : '';
+                            resEl.innerHTML = `<div class="text-emerald-300">🎉 進攻成功${tieTxt}！奪取對方領地（圍牆已消耗，橋樑保留）</div>${msg.heroReportHtml || ''}`;
+                        } else if (msg.neutralCount > 0) {
+                            resEl.innerHTML = `<div class="text-rose-300">🛡️ 進攻失敗，但已獲得範圍內的 ${msg.neutralCount} 格無主地</div>${msg.heroReportHtml || ''}`;
+                        } else {
+                            resEl.innerHTML = `<div class="text-rose-300">🛡️ 進攻失敗！防守方守住陣地</div>${msg.heroReportHtml || ''}`;
+                        }
+                        resEl.className = 'text-xs sm:text-sm font-black min-h-[24px] mb-3 leading-relaxed';
+                        document.getElementById('btn-dice-close')?.classList.remove('hidden');
+                    }, true);
+                    return true;
+                }
+                if (msg.atkClientId !== this.myClientId && msg.toastText) {
+                    if (resKey) this.lastHandledDiceId = resKey;
+                    sfx.play(msg.success ? 'battleWin' : 'battleLose');
+                    this.toast(msg.toastText, msg.success ? 'warning' : 'info');
+                    return true;
+                }
+                return false;
             }
 
             syncGuestPendingRewardModal() {
@@ -12862,9 +12945,21 @@
                 this.pendingActionId = 0;
                 if (this.ackTimeoutId) { clearTimeout(this.ackTimeoutId); this.ackTimeoutId = null; }
 
-                // 若收到房主新狀態（如回合切換或行動已被處理）但本機仍停在「連線擲骰中」，強制解鎖該視窗
-                if (this.pendingDice && this.pendingDice.waitingRemote && (data.force || ackedId >= this.clientActionSeq || data.turnIndex !== this.turnIndex || data.round !== this.round)) {
-                    this.clearStuckRemoteDiceModal();
+                // 優先檢查 state_sync 夾附的 lastDiceResult，徹底杜絕 state_sync 比 dice_result 先抵達導致視窗突然消失
+                if (this.pendingDice && this.pendingDice.waitingRemote) {
+                    const dr = data.lastDiceResult;
+                    const expectedActId = this.pendingDice.actionId || this.clientActionSeq;
+                    const matchesMyDice = Boolean(
+                        dr &&
+                        dr.atkClientId === this.myClientId &&
+                        ((dr.actionId && dr.actionId === expectedActId) || (ackedId >= expectedActId && !dr.actionId))
+                    );
+                    if (matchesMyDice) {
+                        this.playRemoteDiceResult(dr);
+                    } else if (ackedId >= expectedActId || data.turnIndex !== this.turnIndex || data.round !== this.round || data.gameOver) {
+                        // 僅在房主確實已推進回合／結算且無對應戰果時才關閉（忽略心跳 force 誤關）
+                        this.clearStuckRemoteDiceModal();
+                    }
                 }
 
                 const wasInGame = !document.getElementById('view-game')?.classList.contains('hidden');
@@ -12917,7 +13012,13 @@
                 this.renderNewsFeed();
 
                 if (this.gameOver) {
-                    if (!wasGameOver) this.finishGame(true);
+                    if (!wasGameOver) {
+                        if (this.pendingDice && !this.pendingDice.waitingRemote) {
+                            this.deferredRemoteFinish = true;
+                        } else {
+                            this.finishGame(true);
+                        }
+                    }
                     return;
                 }
 
