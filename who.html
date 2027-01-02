@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head>
+<head><script type='text/javascript' nonce='j/bygjl+rC8cluEpPS+CLQ==' src='https://contribution.usercontent.google.com/C_eLo4y8VqUpLwWFAjB8vNtloV7mIo7Nr7Auk9CInYk8VDe60rPedSe_h6lqluJnC3jUpPV_1xuV04UAE4P-RcN_KFI09InPbapcv1VxWlcEWVfZYG4g95GuFHtRnaeOG5nVhZSpEELlqDe5JkIgAED-sNxzPE7FaVj4KIkdVLefiKrd2g59ZDYUAQxIm9vYKr_USGN5vlNos8arkaJfjBjv3gOA-PRsSi3QDeyoh8NqpLqTKTG1UeBeyleMGYEvtCUOvB3jf19yvbb2AvBQq7otQlVJArqA7-EAK2uUMiUuJpJWEaKgseIC5UTakmrAvmHf9kQ6zoKWOpfvbhj5cKgEsxk8cnQoyI2b2JeBD7A2KxzPk-l4AJC1QLk7FTF6WFwEN1bnlZq27u0Xqcibj3RbKg5TrVpglpyEuY5KNhntvJbddfnjZ6e9Cli-6FYBPrFGshJKUemB36apJ57WDlGKmEKCaJLfBCuKVdrJGZd-uYV8sHKCEFQaWp7nDNVR5cGjLxNhG_oX_XXkkUh6qZrhgMO-IYjzLVMokKXOmYFA0Am90zU-v4UMN3vTcsrmPiB4dkwqIcN4RYKn6VM4WjkIUS0s0cyWa_DUn_63rBgZfcFr9URT14ppMlQRVu5PITOGBJMVxXCVy3CcXZXNWvwJkthNhxQ2vp8B_e6UBSuhEHD0SXchCsj41jY61jUVqmFbn99ZXSLvleuapU5sZyToKJpTG5MMMGeoGNKInAI'></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>無限猜猜我是誰 - Guess Who Unlimited</title>
@@ -115,10 +115,10 @@
     <div id="guess-modal" onclick="if(event.target===this) app.closeGuessModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
         <div class="glass-card rounded-3xl p-5 sm:p-6 max-w-2xl w-full animate-pop flex flex-col max-h-[85vh]">
             <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg sm:text-xl font-black text-amber-300" data-i18n="guessModalTitle">🎯 選擇你認為的對手角色</h3>
+                <h3 class="text-lg sm:text-xl font-black text-amber-300" data-i18n="guessModalTitle">🎯 猜猜「我」是誰</h3>
                 <button type="button" onclick="app.closeGuessModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-sm font-black">✕</button>
             </div>
-            <p class="text-xs text-sky-200 mb-3" data-i18n="guessModalSub">點選以下尚未排除的角色提交最終猜測（猜錯將扣除 1 顆心）</p>
+            <p class="text-xs text-sky-200 mb-3" data-i18n="guessModalSub">點選以下尚未排除的角色，猜中自己頭上的角色即過關（猜錯扣 1 顆心）</p>
             <div id="guess-modal-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 overflow-y-auto custom-scroll p-1 flex-1"></div>
         </div>
     </div>
@@ -224,7 +224,7 @@
                     <div class="text-center md:text-left">
                         <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-1">
                             <span class="px-2.5 py-0.5 rounded-lg bg-amber-400/20 text-amber-300 text-xs font-bold border border-amber-400/30" data-i18n="roomCodeBadge">房間號碼</span>
-                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-400/20 text-emerald-300 text-xs font-bold">👥 <span id="lobby-player-count">1</span> / 2</span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-400/20 text-emerald-300 text-xs font-bold">👥 <span id="lobby-player-count">1</span> / 20</span>
                         </div>
                         <div class="flex items-center justify-center md:justify-start gap-3">
                             <span id="lobby-room-code" class="text-4xl sm:text-5xl font-black tracking-[0.18em] text-amber-300">000000</span>
@@ -317,79 +317,90 @@
                 </div>
 
                 <!-- 玩家列表 -->
-                <div id="lobby-players-grid" class="grid grid-cols-2 gap-3 mt-4"></div>
+                <div id="lobby-players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 mt-4 max-h-64 overflow-y-auto custom-scroll p-1"></div>
             </div>
         </section>
 
-        <!-- 畫面 3：對戰主畫面 -->
+        <!-- 畫面 3：對戰主畫面（多人版：每個人抽到的角色是自己，只有他人見到） -->
         <section id="view-game" class="hidden w-full animate-pop">
-            <!-- 頂部：我的秘密角色條 + 狀態 + 最終猜測按鈕 -->
+            <!-- 頂部：我的身份狀態 + 猜我的角色 + 房主結算鍵 -->
             <div class="glass-card rounded-2xl p-3 sm:p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div id="my-secret-img-wrap" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-slate-900 border-2 border-amber-400 shadow-lg shrink-0 flex items-center justify-center relative">
-                        <img id="my-secret-img" alt="Secret" referrerpolicy="no-referrer" class="w-full h-full object-cover">
-                        <div id="my-secret-mask" class="hidden absolute inset-0 bg-slate-900 flex items-center justify-center text-2xl">🙈</div>
+                    <div id="my-secret-img-wrap" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden bg-slate-900 border-2 border-amber-400 shadow-lg shrink-0 flex items-center justify-center relative">
+                        <img id="my-secret-img" alt="Secret" referrerpolicy="no-referrer" class="hidden w-full h-full object-cover">
+                        <div id="my-secret-mask" class="absolute inset-0 bg-gradient-to-br from-amber-500/30 to-indigo-900 flex items-center justify-center text-2xl font-black text-amber-300">❓</div>
                     </div>
                     <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-[11px] font-bold text-amber-300" data-i18n="mySecretLabel">🎯 我的秘密角色</span>
-                            <button type="button" onclick="app.toggleSecretMask()" id="btn-toggle-mask" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-sky-200" data-i18n="btnHideSecret">👁️ 隱藏</button>
-                        </div>
-                        <div id="my-secret-name" class="text-lg sm:text-2xl font-black text-white truncate">-</div>
-                        <div id="my-secret-sub" class="text-[11px] text-sky-200/80 truncate"></div>
+                        <span class="text-[11px] font-bold text-amber-300" data-i18n="mySecretLabel">🎭 我的神秘身份（只有其他人見到）</span>
+                        <div id="my-secret-name" class="text-lg sm:text-xl font-black text-white truncate">???</div>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 ml-auto">
-                    <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-xs font-bold text-sky-100">
-                        <span data-i18n="remainLabel">剩餘</span> <span id="board-remain-count" class="text-amber-300 font-black">24</span> / <span id="board-total-count">24</span>
-                    </div>
                     <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-xs font-bold text-rose-200">
                         <span id="my-lives-display">❤️❤️</span>
                     </div>
-                    <button type="button" onclick="app.resetMyFlips()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-sky-100 transition" data-i18n="btnResetFlips">↩️ 重置</button>
-                    <button type="button" onclick="app.openGuessModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs sm:text-sm btn-3d" data-i18n="btnMakeGuess">🎯 猜對手角色</button>
+                    <button id="btn-make-guess" type="button" onclick="app.openGuessModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs sm:text-sm btn-3d" data-i18n="btnMakeGuess">🎯 猜我的角色</button>
+                    <button id="btn-host-end-game" type="button" onclick="app.hostEndGame()" class="hidden px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold text-sky-100 transition" data-i18n="btnHostEnd">🏁 揭曉全員</button>
                 </div>
             </div>
 
-            <!-- 主戰場：左側角色翻牌板 + 右側線上是非問答面板 -->
+            <!-- 主戰場：左側（他人身份 / 候選排除板） + 右側（我是不是... 問答與各人回答紀錄） -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-                <!-- 左欄：無限人物翻牌板 -->
-                <div class="lg:col-span-8 glass-card rounded-3xl p-3 sm:p-4">
-                    <div id="board-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-2.5">
-                        <!-- 由 JS 動態填入 16 / 24 / 36 張人物卡 -->
+                <!-- 左欄：分頁切換「👥 其他人身份」與「📋 候選名單（點擊排除）」 -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-3 sm:p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex gap-1.5 p-1 rounded-xl bg-slate-950/60 border border-white/10">
+                            <button id="tab-others" type="button" onclick="app.switchLeftTab('others')" class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-cyan-400 text-slate-950" data-i18n="tabOthers">👥 其他人身份</button>
+                            <button id="tab-board" type="button" onclick="app.switchLeftTab('board')" class="px-3 py-1.5 rounded-lg text-xs font-black transition text-sky-200 hover:bg-white/10">
+                                <span data-i18n="tabBoard">📋 候選名單</span> (<span id="board-remain-count">24</span>/<span id="board-total-count">24</span>)
+                            </button>
+                        </div>
+                        <button id="btn-reset-flips" type="button" onclick="app.resetMyFlips()" class="hidden px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-sky-100 transition" data-i18n="btnResetFlips">↩️ 重置排除</button>
+                    </div>
+
+                    <!-- 分頁 A：其他所有玩家的秘密角色（我看得到他們，看不到自己） -->
+                    <div id="panel-others" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-[520px] overflow-y-auto custom-scroll p-0.5">
+                        <!-- 由 JS 動態填入 -->
+                    </div>
+
+                    <!-- 分頁 B：候選角色排除板（點擊反灰打叉） -->
+                    <div id="panel-board" class="hidden">
+                        <div id="board-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[520px] overflow-y-auto custom-scroll p-0.5">
+                            <!-- 由 JS 動態填入 -->
+                        </div>
                     </div>
                 </div>
 
-                <!-- 右欄：線上是非問答面板（面對面時可忽略，線上時即時互動） -->
-                <div class="lg:col-span-4 glass-card rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm sm:text-base font-black text-cyan-300 flex items-center gap-1.5">
-                            <span>💬</span> <span data-i18n="qaPanelTitle">線上是非問答</span>
-                        </h3>
-                        <span id="opponent-status-pill" class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold text-sky-200">對手：-</span>
+                <!-- 右欄：線上是非問答（我是不是... 開頭 + 待我回答 + 翻查不同人個別答案） -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3">
+                    <!-- 待我回答的其他人問題 -->
+                    <div id="incoming-q-wrap" class="hidden space-y-2">
+                        <div class="text-xs font-black text-amber-300" data-i18n="incomingQLabel">📩 待你回答的問題</div>
+                        <div id="incoming-q-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1"></div>
                     </div>
 
-                    <!-- 待我回答的對手問題 -->
-                    <div id="incoming-q-box" class="hidden p-3 rounded-2xl bg-amber-400/20 border border-amber-400/60 space-y-2 animate-pop">
-                        <div class="text-[11px] font-bold text-amber-200" data-i18n="incomingQLabel">📩 對手提問：</div>
-                        <div id="incoming-q-text" class="text-sm sm:text-base font-black text-white"></div>
-                        <div class="grid grid-cols-3 gap-1.5 pt-1">
-                            <button type="button" onclick="app.answerIncomingQ('yes')" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition" data-i18n="btnAnsYes">✅ 是</button>
-                            <button type="button" onclick="app.answerIncomingQ('no')" class="py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs transition" data-i18n="btnAnsNo">❌ 否</button>
-                            <button type="button" onclick="app.answerIncomingQ('unsure')" class="py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition" data-i18n="btnAnsUnsure">🤔 不確定</button>
+                    <!-- 提問輸入框：強制「我是不是...」開頭 -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-stretch gap-1.5">
+                            <span class="px-2.5 py-2.5 rounded-xl bg-amber-400/20 border border-amber-400/50 text-amber-300 font-black text-xs sm:text-sm flex items-center shrink-0" data-i18n="askPrefix">我是不是</span>
+                            <input type="text" id="input-ask-q" maxlength="36" placeholder="男仔？／香港歌手？" data-i18n-placeholder="askPlaceholder"
+                                class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-900/80 border border-white/20 text-white font-bold placeholder-sky-300/45 focus:outline-none focus:ring-2 focus:ring-cyan-400 text-xs sm:text-sm">
+                            <button type="button" onclick="app.sendQuestion()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-black text-xs sm:text-sm btn-3d shrink-0" data-i18n="btnAsk">發問</button>
                         </div>
                     </div>
 
-                    <!-- 提問輸入框 -->
-                    <div class="flex gap-2">
-                        <input type="text" id="input-ask-q" maxlength="40" placeholder="輸入是非題（例如：係咪男仔？）" data-i18n-placeholder="askPlaceholder"
-                            class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-900/80 border border-white/20 text-white font-bold placeholder-sky-300/45 focus:outline-none focus:ring-2 focus:ring-cyan-400 text-xs sm:text-sm">
-                        <button type="button" onclick="app.sendQuestion()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-black text-xs sm:text-sm btn-3d shrink-0" data-i18n="btnAsk">發問</button>
+                    <!-- 問答紀錄篩選分頁：我的提問（翻查各人回答） vs 全部提問 -->
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                        <div class="flex gap-1.5 p-1 rounded-xl bg-slate-950/60 border border-white/10">
+                            <button id="qa-tab-mine" type="button" onclick="app.switchQaTab('mine')" class="px-2.5 py-1 rounded-lg text-xs font-black transition bg-amber-400 text-slate-950" data-i18n="qaTabMine">📝 我的提問</button>
+                            <button id="qa-tab-all" type="button" onclick="app.switchQaTab('all')" class="px-2.5 py-1 rounded-lg text-xs font-black transition text-sky-200 hover:bg-white/10" data-i18n="qaTabAll">💬 全部提問</button>
+                        </div>
+                        <span id="qa-count-badge" class="text-[11px] font-bold text-sky-300">0</span>
                     </div>
 
-                    <!-- 問答紀錄 -->
-                    <div id="qa-log-list" class="space-y-2 max-h-64 lg:max-h-[420px] overflow-y-auto custom-scroll pr-1">
+                    <!-- 問答紀錄清單（顯示不同人分別答什麼） -->
+                    <div id="qa-log-list" class="space-y-2.5 max-h-72 lg:max-h-[400px] overflow-y-auto custom-scroll pr-1">
                         <!-- 由 JS 動態填入 -->
                     </div>
                 </div>
@@ -403,8 +414,8 @@
                 <h2 id="res-title" class="text-2xl sm:text-4xl font-black text-amber-300 mb-2">勝利！</h2>
                 <p id="res-subtitle" class="text-sm text-sky-200 mb-6"></p>
 
-                <!-- 雙方秘密角色揭曉 -->
-                <div id="res-reveal-grid" class="grid grid-cols-2 gap-4 mb-6"></div>
+                <!-- 全員秘密角色揭曉 -->
+                <div id="res-reveal-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-6 max-h-80 overflow-y-auto custom-scroll p-1"></div>
 
                 <div class="flex flex-wrap items-center justify-center gap-3">
                     <button id="res-host-rematch-btn" onclick="app.startGame()" class="hidden px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm sm:text-base btn-3d" data-i18n="btnRematch">🔄 換新人物再戰一局</button>
@@ -485,22 +496,27 @@
                 tagHost: "👑 房主",
                 tagBot: "🤖 電腦",
                 tagMe: "我",
-                mySecretLabel: "🎯 我的秘密角色",
-                btnHideSecret: "👁️ 隱藏",
-                btnShowSecret: "👁️ 顯示",
-                remainLabel: "剩餘",
-                btnResetFlips: "↩️ 重置",
-                btnMakeGuess: "🎯 猜對手角色",
-                qaPanelTitle: "線上是非問答",
-                incomingQLabel: "📩 對手提問：",
+                mySecretLabel: "🎭 我的神秘身份（只有其他人見到）",
+                mySecretSolvedLabel: "🎉 已猜中！你的角色是：",
+                btnResetFlips: "↩️ 重置排除",
+                btnMakeGuess: "🎯 猜我的角色",
+                btnHostEnd: "🏁 揭曉全員",
+                tabOthers: "👥 其他人身份",
+                tabBoard: "📋 候選名單",
+                incomingQLabel: "📩 待你回答的問題",
                 btnAnsYes: "✅ 是",
                 btnAnsNo: "❌ 否",
                 btnAnsUnsure: "🤔 不確定",
-                askPlaceholder: "輸入是非題（例如：係咪男仔？）",
+                askPrefix: "我是不是",
+                askPlaceholder: "男仔？／香港歌手？",
                 btnAsk: "發問",
-                qaEmpty: "面對面可直接口頭問答並點擊頭像翻牌；線上可在此輸入是非題！",
-                guessModalTitle: "🎯 選擇你認為的對手角色",
-                guessModalSub: "點選以下尚未排除的角色提交最終猜測（猜錯將扣除 1 顆心）",
+                qaTabMine: "📝 我的提問",
+                qaTabAll: "💬 全部提問",
+                qaEmptyMine: "尚未提問！輸入「我是不是...」發問，並可在此翻查每個人分別的回答。",
+                qaEmptyAll: "目前未有任何提問，快輸入「我是不是...」開始！",
+                noAnswersYet: "尚無人回答...",
+                guessModalTitle: "🎯 猜猜「我」是誰",
+                guessModalSub: "點選以下尚未排除的角色，猜中自己頭上的角色即過關（猜錯扣 1 顆心）",
                 btnRematch: "🔄 換新人物再戰一局",
                 btnBackLobby: "⚙️ 返回大廳換主題",
                 guestWaitRematch: "⏳ 等待房主開下一局...",
@@ -577,22 +593,27 @@
                 tagHost: "👑 Host",
                 tagBot: "🤖 AI",
                 tagMe: "You",
-                mySecretLabel: "🎯 My Secret Character",
-                btnHideSecret: "👁️ Hide",
-                btnShowSecret: "👁️ Show",
-                remainLabel: "Left",
+                mySecretLabel: "🎭 My Secret Identity (Visible to others only)",
+                mySecretSolvedLabel: "🎉 Solved! Your character is:",
                 btnResetFlips: "↩️ Reset",
-                btnMakeGuess: "🎯 Guess Opponent",
-                qaPanelTitle: "Yes / No Q&A",
-                incomingQLabel: "📩 Opponent asks:",
+                btnMakeGuess: "🎯 Guess Who I Am",
+                btnHostEnd: "🏁 Reveal All",
+                tabOthers: "👥 Others' Roles",
+                tabBoard: "📋 Candidates",
+                incomingQLabel: "📩 Questions to Answer",
                 btnAnsYes: "✅ Yes",
                 btnAnsNo: "❌ No",
                 btnAnsUnsure: "🤔 Unsure",
-                askPlaceholder: "Ask a Yes/No question...",
+                askPrefix: "Am I ",
+                askPlaceholder: "a singer? / from HK?",
                 btnAsk: "Ask",
-                qaEmpty: "Tap cards to eliminate! Play face-to-face or ask Yes/No questions here.",
-                guessModalTitle: "🎯 Guess Opponent's Character",
-                guessModalSub: "Tap a remaining character below to make your guess (wrong guess costs 1 heart)",
+                qaTabMine: "📝 My Questions",
+                qaTabAll: "💬 All Questions",
+                qaEmptyMine: "No questions yet! Ask 'Am I ...' and review everyone's individual answers here.",
+                qaEmptyAll: "No questions yet. Start by asking 'Am I ...'!",
+                noAnswersYet: "No answers yet...",
+                guessModalTitle: "🎯 Guess Who I Am",
+                guessModalSub: "Tap a remaining character below to guess your own identity (-1 heart if wrong)",
                 btnRematch: "🔄 New Characters Rematch",
                 btnBackLobby: "⚙️ Back to Lobby",
                 guestWaitRematch: "⏳ Waiting for host...",
@@ -868,7 +889,8 @@
                 this.lastPingReplyAt = 0;
 
                 this.myEliminated = new Set();
-                this.secretHidden = false;
+                this.leftTab = 'others';
+                this.qaTab = 'mine';
                 this.lastStageKey = '';
                 this.lastQrUrl = '';
                 this.pendingInviteCode = '';
@@ -1393,9 +1415,9 @@
                         const match = Object.entries(meta).find(([id, p]) => p && !p.isBot && p.name.toLowerCase() === nickname.toLowerCase());
                         if (match) { this.userId = match[0]; isReturning = true; }
                     }
-                    if (!isReturning && Object.keys(meta).length >= 2) {
+                    if (!isReturning && Object.keys(meta).length >= 20) {
                         try { client.end(true); } catch (e) {}
-                        throw new Error(this.lang === 'en' ? "Room is full (2/2)!" : "房間已滿（上限 2 人）！");
+                        throw new Error(this.lang === 'en' ? "Room is full (20/20)!" : "房間已滿（上限 20 人）！");
                     }
 
                     const usedAvs = new Set(Object.values(meta).map(p => p?.avatar).filter(Boolean));
@@ -1431,11 +1453,19 @@
             async addBotPlayer() {
                 if (!this.isHost || !this.roomData) return;
                 const players = Object.values(this.roomData.players || {});
-                if (players.length >= 2) { this.showToast(this.lang === 'en' ? "Room already has 2 players!" : "房間已滿 2 人！", "warning"); return; }
+                if (players.length >= 20) { this.showToast(this.lang === 'en' ? "Room is full (20/20)!" : "房間已滿 20 人！", "warning"); return; }
                 sfx.click();
                 const used = new Set(players.map(p => p.avatar));
                 const free = AVATARS.filter(a => !used.has(a));
-                const bot = { id: 'bot_ai', name: this.lang === 'en' ? 'Detective AI' : '名偵探 AI', avatar: free[Math.floor(Math.random() * free.length)] || '🤖', isBot: true, joinedAt: Date.now() };
+                const botIdx = players.filter(p => p.isBot).length + 1;
+                const botId = `bot_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,5)}`;
+                const bot = {
+                    id: botId,
+                    name: this.lang === 'en' ? `AI #${botIdx}` : `偵探AI-${botIdx}`,
+                    avatar: free[Math.floor(Math.random() * free.length)] || '🤖',
+                    isBot: true,
+                    joinedAt: Date.now()
+                };
                 this.wsPlayers[bot.id] = bot;
                 await this.publishPlayer(bot.id, bot);
                 await this.publishState({ playerMeta: { ...(this.wsState.playerMeta || {}), [bot.id]: bot } });
@@ -1520,7 +1550,7 @@
                     const ml = document.getElementById('select-max-lives');
                     if (ml) ml.value = String(data.maxLives || 2);
                     const addBotBtn = document.getElementById('btn-add-bot');
-                    if (addBotBtn) addBotBtn.classList.toggle('hidden', players.length >= 2);
+                    if (addBotBtn) addBotBtn.classList.toggle('hidden', players.length >= 20);
                     const startBtn = document.getElementById('btn-start-game');
                     if (startBtn && !startBtn.disabled) {
                         startBtn.textContent = isCustom ? this.t('btnStartCustom') : this.t('btnStartGame');
@@ -1871,10 +1901,11 @@
                     const maxLives = this.wsState.maxLives || 2;
                     let cards = [];
 
+                    const minNeeded = Math.max(4, players.length);
                     if (isCustom) {
                         const rawNames = (this.wsState.customChars || []).filter(Boolean);
-                        if (rawNames.length < 4) {
-                            throw new Error(this.lang === 'en' ? "Add at least 4 custom characters!" : "請至少加入 4 個自訂角色才可開戰！");
+                        if (rawNames.length < minNeeded) {
+                            throw new Error(this.lang === 'en' ? `Add at least ${minNeeded} custom characters!` : `請至少加入 ${minNeeded} 個自訂角色才可開戰！`);
                         }
                         cards = rawNames.map((name, idx) => ({
                             id: `cust_${idx}`,
@@ -1888,16 +1919,17 @@
                             tags: name
                         }));
                     } else {
-                        cards = await this.buildBoardCharacters(this.wsState.themes, boardSize);
-                        if (cards.length < 4) throw new Error("抽取人物失敗，請重試");
+                        const needed = Math.max(boardSize, players.length);
+                        cards = await this.buildBoardCharacters(this.wsState.themes, needed);
+                        if (cards.length < players.length) throw new Error("抽取人物不足，請重試");
                     }
 
-                    // 為兩位玩家各自隨機抽取一個秘密角色（不重複）
+                    // 為每位玩家隨機抽取一個不重複的秘密角色（自己看不到，只有其他人見到）
                     const shuffled = [...cards].sort(() => Math.random() - 0.5);
                     const secrets = {};
                     const lives = {};
                     const meta = {};
-                    players.slice(0, 2).forEach((p, idx) => {
+                    players.forEach((p, idx) => {
                         secrets[p.id] = shuffled[idx].id;
                         lives[p.id] = maxLives;
                         meta[p.id] = p;
@@ -1909,6 +1941,7 @@
                         cards,
                         secrets,
                         lives,
+                        solvedOrder: [],
                         qaLog: [],
                         winnerId: null,
                         winReason: '',
@@ -1928,29 +1961,48 @@
                 return this.lang === 'en' ? (c.en || c.zh) : (c.zh || c.en);
             }
 
+            switchLeftTab(tab) {
+                sfx.click();
+                this.leftTab = tab;
+                const tO = document.getElementById('tab-others');
+                const tB = document.getElementById('tab-board');
+                const pO = document.getElementById('panel-others');
+                const pB = document.getElementById('panel-board');
+                const rBtn = document.getElementById('btn-reset-flips');
+                if (tab === 'others') {
+                    tO.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-cyan-400 text-slate-950';
+                    tB.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition text-sky-200 hover:bg-white/10';
+                    pO.classList.remove('hidden'); pB.classList.add('hidden');
+                    rBtn?.classList.add('hidden');
+                } else {
+                    tB.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-cyan-400 text-slate-950';
+                    tO.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition text-sky-200 hover:bg-white/10';
+                    pB.classList.remove('hidden'); pO.classList.add('hidden');
+                    rBtn?.classList.remove('hidden');
+                }
+            }
+
+            switchQaTab(tab) {
+                sfx.click();
+                this.qaTab = tab;
+                const tM = document.getElementById('qa-tab-mine');
+                const tA = document.getElementById('qa-tab-all');
+                if (tab === 'mine') {
+                    tM.className = 'px-2.5 py-1 rounded-lg text-xs font-black transition bg-amber-400 text-slate-950';
+                    tA.className = 'px-2.5 py-1 rounded-lg text-xs font-black transition text-sky-200 hover:bg-white/10';
+                } else {
+                    tA.className = 'px-2.5 py-1 rounded-lg text-xs font-black transition bg-amber-400 text-slate-950';
+                    tM.className = 'px-2.5 py-1 rounded-lg text-xs font-black transition text-sky-200 hover:bg-white/10';
+                }
+                if (this.roomData) this.renderGameDynamic(this.roomData);
+            }
+
             renderGameBoard(data) {
                 const cards = data.cards || [];
-                const mySecId = (data.secrets || {})[this.userId];
-                const myCard = cards.find(c => c.id === mySecId);
-
-                const imgWrap = document.getElementById('my-secret-img-wrap');
-                const imgEl = document.getElementById('my-secret-img');
-                if (myCard?.textOnly) {
-                    imgWrap?.classList.add('hidden');
-                } else {
-                    imgWrap?.classList.remove('hidden');
-                    if (myCard?.img) {
-                        imgEl.src = myCard.img;
-                        imgEl.classList.remove('hidden');
-                    } else {
-                        imgEl.src = '';
-                        imgEl.classList.add('hidden');
-                    }
-                }
-                document.getElementById('my-secret-name').textContent = this.secretHidden ? '???' : this.getCardName(myCard);
-                document.getElementById('my-secret-sub').textContent = this.secretHidden ? '' : (myCard?.sub || '');
                 document.getElementById('board-total-count').textContent = String(cards.length);
+                document.getElementById('btn-host-end-game')?.classList.toggle('hidden', !this.isHost);
 
+                // 渲染候選角色排除板
                 const grid = document.getElementById('board-grid');
                 grid.innerHTML = '';
                 cards.forEach(c => {
@@ -1958,9 +2010,9 @@
                     const div = document.createElement('div');
                     div.setAttribute('data-card-id', c.id);
                     if (c.textOnly) {
-                        div.className = `char-card relative rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-900/90 to-slate-900/95 border-2 border-fuchsia-400/35 hover:border-amber-400 cursor-pointer flex items-center justify-center min-h-[76px] sm:min-h-[88px] p-2 text-center ${isElim ? 'eliminated' : ''}`;
+                        div.className = `char-card relative rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-900/90 to-slate-900/95 border-2 border-fuchsia-400/35 hover:border-amber-400 cursor-pointer flex items-center justify-center min-h-[70px] p-2 text-center ${isElim ? 'eliminated' : ''}`;
                         div.innerHTML = `
-                            <div class="text-sm sm:text-base font-black text-white break-words leading-snug">${this.escapeHtml(this.getCardName(c))}</div>
+                            <div class="text-xs sm:text-sm font-black text-white break-words leading-snug">${this.escapeHtml(this.getCardName(c))}</div>
                             <div class="elim-mark hidden absolute inset-0 bg-slate-950/70 items-center justify-center text-3xl font-black text-rose-400">✕</div>
                         `;
                     } else {
@@ -1975,7 +2027,7 @@
                                 <div class="elim-mark hidden absolute inset-0 bg-slate-950/65 items-center justify-center text-3xl font-black text-rose-400">✕</div>
                             </div>
                             <div class="px-1.5 py-1.5 text-center bg-slate-950/85">
-                                <div class="text-[11px] sm:text-xs font-black text-white truncate">${this.escapeHtml(this.getCardName(c))}</div>
+                                <div class="text-[11px] font-black text-white truncate">${this.escapeHtml(this.getCardName(c))}</div>
                             </div>
                         `;
                     }
@@ -2008,99 +2060,209 @@
                 document.getElementById('board-remain-count').textContent = String(rem);
             }
 
-            toggleSecretMask() {
-                sfx.click();
-                this.secretHidden = !this.secretHidden;
-                document.getElementById('my-secret-mask').classList.toggle('hidden', !this.secretHidden);
-                const btn = document.getElementById('btn-toggle-mask');
-                if (btn) btn.textContent = this.secretHidden ? this.t('btnShowSecret') : this.t('btnHideSecret');
-                const myCard = (this.roomData?.cards || []).find(c => c.id === (this.roomData?.secrets || {})[this.userId]);
-                document.getElementById('my-secret-name').textContent = this.secretHidden ? '???' : this.getCardName(myCard);
-                document.getElementById('my-secret-sub').textContent = this.secretHidden ? '' : (myCard?.sub || '');
-            }
-
             renderGameDynamic(data) {
-                const players = Object.values(data.players || {});
-                const opp = players.find(p => p.id !== this.userId);
+                const cards = data.cards || [];
+                const players = Object.values(data.players || {}).sort((a,b) => (a.joinedAt||0)-(b.joinedAt||0));
+                const solvedList = data.solvedOrder || [];
+                const mySolved = solvedList.find(s => s.uid === this.userId);
                 const myLives = (data.lives || {})[this.userId] ?? (data.maxLives || 2);
+
+                // 1) 更新頂部「我的身份」：未猜中前永遠隱藏，只有猜中後才揭曉自己的角色
+                const myCard = cards.find(c => c.id === (data.secrets || {})[this.userId]);
+                const imgEl = document.getElementById('my-secret-img');
+                const maskEl = document.getElementById('my-secret-mask');
+                const nameEl = document.getElementById('my-secret-name');
+                const guessBtn = document.getElementById('btn-make-guess');
+
+                if (mySolved && myCard) {
+                    if (myCard.img && !myCard.textOnly) {
+                        imgEl.src = myCard.img;
+                        imgEl.classList.remove('hidden');
+                        maskEl.classList.add('hidden');
+                    } else {
+                        imgEl.classList.add('hidden');
+                        maskEl.classList.remove('hidden');
+                        maskEl.textContent = '🎉';
+                    }
+                    nameEl.textContent = `${this.getCardName(myCard)} (#${mySolved.rank})`;
+                    nameEl.className = 'text-lg sm:text-xl font-black text-emerald-300 truncate';
+                    if (guessBtn) guessBtn.classList.add('hidden');
+                } else {
+                    imgEl.classList.add('hidden');
+                    maskEl.classList.remove('hidden');
+                    maskEl.textContent = '❓';
+                    nameEl.textContent = '???';
+                    nameEl.className = 'text-lg sm:text-xl font-black text-white truncate';
+                    if (guessBtn) guessBtn.classList.toggle('hidden', myLives <= 0);
+                }
+
                 document.getElementById('my-lives-display').textContent = myLives > 0 ? '❤️'.repeat(myLives) : '💔';
 
-                const oppPill = document.getElementById('opponent-status-pill');
-                if (oppPill && opp) {
-                    const oppLives = (data.lives || {})[opp.id] ?? (data.maxLives || 2);
-                    oppPill.textContent = `${opp.avatar} ${opp.name} ${'❤️'.repeat(Math.max(0, oppLives))}`;
+                // 2) 渲染「👥 其他人身份」面板（我看得到所有其他人的秘密角色）
+                const othersBox = document.getElementById('panel-others');
+                if (othersBox) {
+                    othersBox.innerHTML = '';
+                    const others = players.filter(p => p.id !== this.userId);
+                    others.forEach(p => {
+                        const cid = (data.secrets || {})[p.id];
+                        const c = cards.find(x => x.id === cid);
+                        const pSolved = solvedList.find(s => s.uid === p.id);
+                        const pLives = (data.lives || {})[p.id] ?? (data.maxLives || 2);
+                        const cardDiv = document.createElement('div');
+                        cardDiv.className = `rounded-2xl overflow-hidden border-2 flex flex-col bg-slate-900/85 ${
+                            pSolved ? 'border-emerald-400/70' : (pLives <= 0 ? 'border-rose-500/50 opacity-65' : 'border-cyan-400/35')
+                        }`;
+                        const statusBadge = pSolved
+                            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-200 text-[10px] font-black">🎉 #${pSolved.rank}</span>`
+                            : (pLives <= 0
+                                ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-black">💔</span>`
+                                : `<span class="text-[10px]">${'❤️'.repeat(pLives)}</span>`);
+
+                        if (c?.textOnly) {
+                            cardDiv.innerHTML = `
+                                <div class="px-2 py-1.5 bg-white/5 flex items-center justify-between gap-1 border-b border-white/10">
+                                    <span class="text-xs font-bold text-sky-200 truncate">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</span>
+                                    ${statusBadge}
+                                </div>
+                                <div class="flex-1 min-h-[72px] p-2 flex items-center justify-center text-center bg-gradient-to-br from-indigo-900/80 to-slate-900">
+                                    <span class="text-sm sm:text-base font-black text-amber-300 break-words">${this.escapeHtml(this.getCardName(c))}</span>
+                                </div>
+                            `;
+                        } else {
+                            cardDiv.innerHTML = `
+                                <div class="px-2 py-1.5 bg-white/5 flex items-center justify-between gap-1 border-b border-white/10">
+                                    <span class="text-xs font-bold text-sky-200 truncate">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</span>
+                                    ${statusBadge}
+                                </div>
+                                <div class="w-full aspect-square bg-slate-800 relative flex items-center justify-center overflow-hidden">
+                                    ${c?.img ? `<img src="${this.escapeHtml(c.img)}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">` : ''}
+                                    <div class="${c?.img ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-4xl bg-gradient-to-br from-indigo-900 to-slate-900">${this.escapeHtml(c?.emoji || '🎭')}</div>
+                                </div>
+                                <div class="px-1.5 py-1.5 text-center bg-slate-950/90">
+                                    <div class="text-xs font-black text-amber-300 truncate">${this.escapeHtml(this.getCardName(c))}</div>
+                                </div>
+                            `;
+                        }
+                        othersBox.appendChild(cardDiv);
+                    });
                 }
 
-                // 渲染是非問答紀錄與待回答框
+                // 3) 渲染「📩 待我回答的問題」（別人問的、我尚未回答）
                 const qaLog = data.qaLog || [];
-                const pendingForMe = [...qaLog].reverse().find(q => q.fromId !== this.userId && !q.answer);
-                const inBox = document.getElementById('incoming-q-box');
-                if (pendingForMe) {
-                    inBox.classList.remove('hidden');
-                    inBox.dataset.qid = pendingForMe.id;
-                    document.getElementById('incoming-q-text').textContent = pendingForMe.text;
+                const pendingForMe = qaLog.filter(q => q.fromId !== this.userId && !(q.answers && q.answers[this.userId]));
+                const inWrap = document.getElementById('incoming-q-wrap');
+                const inList = document.getElementById('incoming-q-list');
+                if (pendingForMe.length > 0) {
+                    inWrap.classList.remove('hidden');
+                    inList.innerHTML = '';
+                    pendingForMe.forEach(q => {
+                        const askerCard = cards.find(c => c.id === (data.secrets || {})[q.fromId]);
+                        const askerRole = askerCard ? this.getCardName(askerCard) : '?';
+                        const box = document.createElement('div');
+                        box.className = 'p-2.5 rounded-2xl bg-amber-400/15 border border-amber-400/50 space-y-2';
+                        box.innerHTML = `
+                            <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+                                <span class="text-amber-200 truncate">${this.escapeHtml(q.fromAvatar)} ${this.escapeHtml(q.fromName)}</span>
+                                <span class="px-2 py-0.5 rounded-lg bg-slate-900/90 text-amber-300 font-black shrink-0">🎯 ${this.escapeHtml(askerRole)}</span>
+                            </div>
+                            <div class="text-sm font-black text-white break-words">${this.escapeHtml(q.text)}</div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" class="ans-y py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition">${this.t('btnAnsYes')}</button>
+                                <button type="button" class="ans-n py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs transition">${this.t('btnAnsNo')}</button>
+                                <button type="button" class="ans-u py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition">${this.t('btnAnsUnsure')}</button>
+                            </div>
+                        `;
+                        box.querySelector('.ans-y').onclick = () => this.answerQuestion(q.id, 'yes');
+                        box.querySelector('.ans-n').onclick = () => this.answerQuestion(q.id, 'no');
+                        box.querySelector('.ans-u').onclick = () => this.answerQuestion(q.id, 'unsure');
+                        inList.appendChild(box);
+                    });
                 } else {
-                    inBox.classList.add('hidden');
+                    inWrap.classList.add('hidden');
                 }
+
+                // 4) 渲染問答紀錄（支援「我的提問」與「全部提問」，並逐一列出不同人分別答什麼）
+                const filteredLog = this.qaTab === 'mine'
+                    ? qaLog.filter(q => q.fromId === this.userId)
+                    : qaLog;
+                const cntBadge = document.getElementById('qa-count-badge');
+                if (cntBadge) cntBadge.textContent = String(filteredLog.length);
 
                 const list = document.getElementById('qa-log-list');
                 list.innerHTML = '';
-                if (qaLog.length === 0) {
+                if (filteredLog.length === 0) {
                     const empty = document.createElement('div');
                     empty.className = 'py-6 text-center text-xs text-sky-200/75 leading-relaxed';
-                    empty.textContent = this.t('qaEmpty');
+                    empty.textContent = this.qaTab === 'mine' ? this.t('qaEmptyMine') : this.t('qaEmptyAll');
                     list.appendChild(empty);
                     return;
                 }
 
-                [...qaLog].reverse().forEach(q => {
+                [...filteredLog].reverse().forEach(q => {
                     const isMe = q.fromId === this.userId;
-                    const ansTxt = q.answer === 'yes' ? this.t('ansYesBadge')
-                        : (q.answer === 'no' ? this.t('ansNoBadge')
-                        : (q.answer === 'unsure' ? this.t('ansUnsureBadge') : this.t('ansPendingBadge')));
-                    const ansCls = q.answer === 'yes' ? 'text-emerald-300'
-                        : (q.answer === 'no' ? 'text-rose-300' : 'text-amber-300');
+                    const ansObj = q.answers || {};
+                    const ansEntries = Object.values(ansObj);
+                    const yCnt = ansEntries.filter(a => a.vote === 'yes').length;
+                    const nCnt = ansEntries.filter(a => a.vote === 'no').length;
+                    const uCnt = ansEntries.filter(a => a.vote === 'unsure').length;
+
+                    const chipsHtml = ansEntries.length > 0
+                        ? ansEntries.map(a => {
+                            const cls = a.vote === 'yes'
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                : (a.vote === 'no'
+                                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                                    : 'bg-amber-500/20 border-amber-400/50 text-amber-200');
+                            const icon = a.vote === 'yes' ? '✅' : (a.vote === 'no' ? '❌' : '🤔');
+                            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold ${cls}">${this.escapeHtml(a.avatar || '')} ${this.escapeHtml(a.name || '')} ${icon}</span>`;
+                        }).join('')
+                        : `<span class="text-[11px] text-sky-300/65 italic">${this.t('noAnswersYet')}</span>`;
 
                     const row = document.createElement('div');
-                    row.className = `p-2.5 rounded-xl border ${isMe ? 'bg-cyan-500/15 border-cyan-400/35' : 'bg-white/5 border-white/10'}`;
+                    row.className = `p-3 rounded-2xl border space-y-2 ${isMe ? 'bg-amber-400/10 border-amber-400/40' : 'bg-white/5 border-white/12'}`;
                     row.innerHTML = `
-                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-sky-200 mb-0.5">
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-sky-200">
                             <span>${this.escapeHtml(q.fromAvatar || '')} ${this.escapeHtml(q.fromName || '')}</span>
-                            <span class="font-black ${ansCls}">${ansTxt}</span>
+                            <span class="font-black text-xs">✅${yCnt} · ❌${nCnt} · 🤔${uCnt}</span>
                         </div>
-                        <div class="text-xs sm:text-sm font-black text-white break-words">${this.escapeHtml(q.text)}</div>
+                        <div class="text-sm font-black text-white break-words">${this.escapeHtml(q.text)}</div>
+                        <div class="flex flex-wrap gap-1.5 pt-1 border-t border-white/10">${chipsHtml}</div>
                     `;
                     list.appendChild(row);
                 });
             }
 
-            // ==================== 9. 線上是非問答與猜測動作 ====================
+            // ==================== 9. 提問（我是不是...）、回答與猜測 ====================
             sendQuestion() {
                 if (!this.roomData || this.roomData.status !== 'playing') return;
                 const inp = document.getElementById('input-ask-q');
-                const text = (inp?.value || '').trim();
-                if (!text) return;
+                const raw = (inp?.value || '').trim();
+                if (!raw) return;
                 sfx.click();
                 inp.value = '';
+
+                const prefix = this.t('askPrefix');
+                const fullText = raw.toLowerCase().startsWith(prefix.trim().toLowerCase()) ? raw : `${prefix}${raw}`;
                 const me = (this.roomData.players || {})[this.userId] || { name: 'Player', avatar: this.selectedAvatar };
                 const qObj = {
                     id: `q_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,5)}`,
                     fromId: this.userId,
                     fromName: me.name,
                     fromAvatar: me.avatar,
-                    text,
-                    answer: null
+                    text: fullText,
+                    answers: {}
                 };
                 if (this.isHost) this.handleRoomAction({ type: 'ask', q: qObj });
                 else this.publishAction({ type: 'ask', q: qObj });
             }
 
-            answerIncomingQ(ans) {
-                const qid = document.getElementById('incoming-q-box')?.dataset?.qid;
-                if (!qid) return;
+            answerQuestion(qid, vote) {
+                if (!qid || !this.roomData || this.roomData.status !== 'playing') return;
                 sfx.click();
-                if (this.isHost) this.handleRoomAction({ type: 'answer', qid, answer: ans });
-                else this.publishAction({ type: 'answer', qid, answer: ans });
+                const me = (this.roomData.players || {})[this.userId] || { name: 'Player', avatar: this.selectedAvatar };
+                const act = { type: 'answer', qid, fromId: this.userId, name: me.name, avatar: me.avatar, vote };
+                if (this.isHost) this.handleRoomAction(act);
+                else this.publishAction(act);
             }
 
             openGuessModal() {
@@ -2147,6 +2309,20 @@
                 else this.publishAction(act);
             }
 
+            hostEndGame() {
+                if (!this.isHost || !this.wsState || this.wsState.status !== 'playing') return;
+                sfx.click();
+                const solved = this.wsState.solvedOrder || [];
+                const top = solved[0] || null;
+                this.publishState({
+                    status: 'result',
+                    winnerId: top ? top.uid : null,
+                    winReason: top
+                        ? (this.lang === 'en' ? `${top.name} guessed first!` : `${top.name} 最快猜中自己身份！`)
+                        : (this.lang === 'en' ? 'Host revealed all identities!' : '房主已揭曉全員神秘身份！')
+                });
+            }
+
             async handleRoomAction(act) {
                 if (!this.isHost || !this.wsState) return;
 
@@ -2175,16 +2351,20 @@
                     const qaLog = [...(this.wsState.qaLog || []), act.q];
                     await this.publishState({ qaLog });
 
-                    // 若對手是 AI 電腦，自動根據秘密角色標籤回應是非題
-                    const opp = Object.values(this.roomData?.players || {}).find(p => p.id !== act.q.fromId);
-                    if (opp && opp.isBot) {
-                        setTimeout(() => this.botAnswerQuestion(act.q, opp), 700);
-                    }
+                    // 房內若有電腦 AI，自動根據發問者的秘密角色回應
+                    const bots = Object.values(this.roomData?.players || {}).filter(p => p.isBot && p.id !== act.q.fromId);
+                    bots.forEach((bot, idx) => {
+                        setTimeout(() => this.botAnswerQuestion(act.q, bot), 600 + idx * 350);
+                    });
                     return;
                 }
 
-                if (act.type === 'answer' && act.qid) {
-                    const qaLog = (this.wsState.qaLog || []).map(q => q.id === act.qid ? { ...q, answer: act.answer } : q);
+                if (act.type === 'answer' && act.qid && act.fromId) {
+                    const qaLog = (this.wsState.qaLog || []).map(q => {
+                        if (q.id !== act.qid) return q;
+                        const answers = { ...(q.answers || {}), [act.fromId]: { name: act.name, avatar: act.avatar, vote: act.vote } };
+                        return { ...q, answers };
+                    });
                     await this.publishState({ qaLog });
                     return;
                 }
@@ -2192,47 +2372,51 @@
                 if (act.type === 'guess' && act.fromId && act.cardId) {
                     const players = Object.values(this.roomData?.players || {});
                     const guesser = players.find(p => p.id === act.fromId);
-                    const opp = players.find(p => p.id !== act.fromId);
-                    if (!opp) return;
+                    if (!guesser) return;
 
-                    const oppSecretId = (this.wsState.secrets || {})[opp.id];
+                    const mySecretId = (this.wsState.secrets || {})[act.fromId];
                     const guessedCard = (this.wsState.cards || []).find(c => c.id === act.cardId);
+                    const solvedOrder = [...(this.wsState.solvedOrder || [])];
+                    if (solvedOrder.some(s => s.uid === act.fromId)) return;
 
-                    if (act.cardId === oppSecretId) {
-                        await this.publishState({
-                            status: 'result',
-                            winnerId: act.fromId,
-                            winReason: this.lang === 'en'
-                                ? `${guesser?.name} correctly guessed ${this.getCardName(guessedCard)}!`
-                                : `${guesser?.name} 成功猜中「${this.getCardName(guessedCard)}」！`
-                        });
+                    if (act.cardId === mySecretId) {
+                        solvedOrder.push({ uid: act.fromId, name: guesser.name, avatar: guesser.avatar, rank: solvedOrder.length + 1 });
+                        if (act.fromId === this.userId) sfx.win();
+
+                        const activeHumans = players.filter(p => !p.isBot);
+                        const allDone = activeHumans.every(p => solvedOrder.some(s => s.uid === p.id) || ((this.wsState.lives || {})[p.id] ?? 2) <= 0);
+                        if (allDone) {
+                            await this.publishState({
+                                status: 'result',
+                                solvedOrder,
+                                winnerId: solvedOrder[0]?.uid || act.fromId,
+                                winReason: this.lang === 'en'
+                                    ? `${solvedOrder[0]?.name} was #1 to guess their identity!`
+                                    : `${solvedOrder[0]?.name} 奪得第 1 名猜中自己身份！`
+                            });
+                        } else {
+                            await this.publishState({ solvedOrder });
+                        }
                     } else {
                         const lives = { ...(this.wsState.lives || {}) };
                         lives[act.fromId] = Math.max(0, (lives[act.fromId] ?? 2) - 1);
-                        const qaLog = [...(this.wsState.qaLog || []), {
-                            id: `g_${Date.now().toString(36)}`,
-                            fromId: act.fromId,
-                            fromName: guesser?.name || '',
-                            fromAvatar: guesser?.avatar || '🎯',
-                            text: this.lang === 'en' ? `🎯 Guessed: ${this.getCardName(guessedCard)}` : `🎯 猜測：${this.getCardName(guessedCard)}`,
-                            answer: 'no'
-                        }];
-                        if (lives[act.fromId] <= 0) {
+                        if (act.fromId === this.userId) {
+                            sfx.wrong();
+                            this.showToast(this.lang === 'en' ? `Wrong! Not ${this.getCardName(guessedCard)} (-1 heart)` : `猜錯了！你不是「${this.getCardName(guessedCard)}」（-1 心）`, "error");
+                        }
+                        const activeHumans = players.filter(p => !p.isBot);
+                        const allDone = activeHumans.every(p => solvedOrder.some(s => s.uid === p.id) || (lives[p.id] ?? 2) <= 0);
+                        if (allDone) {
                             await this.publishState({
                                 status: 'result',
                                 lives,
-                                qaLog,
-                                winnerId: opp.id,
-                                winReason: this.lang === 'en'
-                                    ? `${guesser?.name} ran out of lives!`
-                                    : `${guesser?.name} 猜錯機會用盡！`
+                                winnerId: solvedOrder[0]?.uid || null,
+                                winReason: solvedOrder[0]
+                                    ? (this.lang === 'en' ? `${solvedOrder[0].name} wins!` : `${solvedOrder[0].name} 獲勝！`)
+                                    : (this.lang === 'en' ? 'Everyone ran out of lives!' : '所有人已用盡猜錯機會！')
                             });
                         } else {
-                            await this.publishState({ lives, qaLog });
-                            if (act.fromId === this.userId) {
-                                sfx.wrong();
-                                this.showToast(this.lang === 'en' ? "Wrong guess! -1 heart" : "猜錯了！扣除 1 顆心", "error");
-                            }
+                            await this.publishState({ lives });
                         }
                     }
                 }
@@ -2240,12 +2424,12 @@
 
             botAnswerQuestion(qObj, bot) {
                 if (!this.wsState || this.wsState.status !== 'playing') return;
-                const botSecId = (this.wsState.secrets || {})[bot.id];
-                const card = (this.wsState.cards || []).find(c => c.id === botSecId);
+                const askerSecId = (this.wsState.secrets || {})[qObj.fromId];
+                const card = (this.wsState.cards || []).find(c => c.id === askerSecId);
                 const q = String(qObj.text || '').toLowerCase();
                 const tags = `${card?.tags || ''} ${card?.zh || ''} ${card?.en || ''} ${card?.sub || ''}`.toLowerCase();
 
-                let ans = 'unsure';
+                let vote = 'unsure';
                 const checks = [
                     [/男|male|man|boy/, '男'],
                     [/女|female|woman|girl/, '女'],
@@ -2262,27 +2446,28 @@
                 ];
                 for (const [rx, kw] of checks) {
                     if (rx.test(q)) {
-                        ans = tags.includes(kw) ? 'yes' : 'no';
+                        vote = tags.includes(kw) ? 'yes' : 'no';
                         break;
                     }
                 }
-                this.handleRoomAction({ type: 'answer', qid: qObj.id, answer: ans });
+                this.handleRoomAction({ type: 'answer', qid: qObj.id, fromId: bot.id, name: bot.name, avatar: bot.avatar, vote });
             }
 
             // ==================== 10. 勝負結算與紙花 ====================
             renderResult(data, silent = false) {
-                const isWinner = data.winnerId === this.userId;
+                const solved = data.solvedOrder || [];
+                const mySolved = solved.find(s => s.uid === this.userId);
+                const isWinner = data.winnerId === this.userId || !!mySolved;
                 if (!silent) {
                     if (isWinner) { sfx.win(); this.startConfetti(); }
                     else sfx.wrong();
                 }
 
                 const players = Object.values(data.players || {});
-                const winner = players.find(p => p.id === data.winnerId);
-                document.getElementById('res-icon').textContent = isWinner ? '🏆' : '🕵️';
-                document.getElementById('res-title').textContent = isWinner
-                    ? (this.lang === 'en' ? 'You Win!' : '🎉 你贏了！')
-                    : (this.lang === 'en' ? `${winner?.name || ''} Wins!` : `${winner?.name || ''} 獲勝！`);
+                document.getElementById('res-icon').textContent = isWinner ? '🏆' : '🎭';
+                document.getElementById('res-title').textContent = mySolved
+                    ? (this.lang === 'en' ? `You finished #${mySolved.rank}!` : `🎉 你以第 ${mySolved.rank} 名猜中身份！`)
+                    : (this.lang === 'en' ? 'All Identities Revealed!' : '🎭 全員身份揭曉！');
                 document.getElementById('res-subtitle').textContent = data.winReason || '';
 
                 const grid = document.getElementById('res-reveal-grid');
@@ -2290,17 +2475,18 @@
                 players.forEach(p => {
                     const cid = (data.secrets || {})[p.id];
                     const c = (data.cards || []).find(x => x.id === cid);
+                    const pRank = solved.find(s => s.uid === p.id)?.rank;
                     const box = document.createElement('div');
-                    box.className = 'p-3.5 rounded-2xl bg-slate-900/70 border border-white/15 flex flex-col items-center';
+                    box.className = `p-3 rounded-2xl bg-slate-900/75 border flex flex-col items-center ${pRank ? 'border-emerald-400/60' : 'border-white/15'}`;
                     box.innerHTML = c?.textOnly ? `
-                        <div class="text-xs font-bold text-sky-200 mb-2">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</div>
-                        <div class="px-4 py-3 rounded-2xl bg-gradient-to-br from-indigo-900 to-slate-900 border-2 border-amber-400/70 text-lg sm:text-xl font-black text-amber-300">${this.escapeHtml(this.getCardName(c))}</div>
+                        <div class="text-xs font-bold text-sky-200 mb-1.5 truncate w-full">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)} ${pRank ? `<span class="text-emerald-300">#${pRank}</span>` : ''}</div>
+                        <div class="px-3 py-2 rounded-xl bg-gradient-to-br from-indigo-900 to-slate-900 border border-amber-400/60 text-sm sm:text-base font-black text-amber-300">${this.escapeHtml(this.getCardName(c))}</div>
                     ` : `
-                        <div class="text-xs font-bold text-sky-200 mb-2">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)}</div>
-                        <div class="w-24 h-24 rounded-2xl overflow-hidden bg-slate-800 border-2 border-amber-400/70 mb-2 flex items-center justify-center">
-                            ${c?.img ? `<img src="${this.escapeHtml(c.img)}" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top">` : `<span class="text-4xl">${this.escapeHtml(c?.emoji || '🎭')}</span>`}
+                        <div class="text-xs font-bold text-sky-200 mb-1.5 truncate w-full">${this.escapeHtml(p.avatar)} ${this.escapeHtml(p.name)} ${pRank ? `<span class="text-emerald-300">#${pRank}</span>` : ''}</div>
+                        <div class="w-20 h-20 rounded-xl overflow-hidden bg-slate-800 border-2 border-amber-400/70 mb-1.5 flex items-center justify-center">
+                            ${c?.img ? `<img src="${this.escapeHtml(c.img)}" referrerpolicy="no-referrer" class="w-full h-full object-cover object-top">` : `<span class="text-3xl">${this.escapeHtml(c?.emoji || '🎭')}</span>`}
                         </div>
-                        <div class="text-sm sm:text-base font-black text-amber-300">${this.escapeHtml(this.getCardName(c))}</div>
+                        <div class="text-xs sm:text-sm font-black text-amber-300 truncate w-full">${this.escapeHtml(this.getCardName(c))}</div>
                     `;
                     grid.appendChild(box);
                 });
