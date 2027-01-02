@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script type='text/javascript' nonce='j/bygjl+rC8cluEpPS+CLQ==' src='https://contribution.usercontent.google.com/C_eLo4y8VqUpLwWFAjB8vNtloV7mIo7Nr7Auk9CInYk8VDe60rPedSe_h6lqluJnC3jUpPV_1xuV04UAE4P-RcN_KFI09InPbapcv1VxWlcEWVfZYG4g95GuFHtRnaeOG5nVhZSpEELlqDe5JkIgAED-sNxzPE7FaVj4KIkdVLefiKrd2g59ZDYUAQxIm9vYKr_USGN5vlNos8arkaJfjBjv3gOA-PRsSi3QDeyoh8NqpLqTKTG1UeBeyleMGYEvtCUOvB3jf19yvbb2AvBQq7otQlVJArqA7-EAK2uUMiUuJpJWEaKgseIC5UTakmrAvmHf9kQ6zoKWOpfvbhj5cKgEsxk8cnQoyI2b2JeBD7A2KxzPk-l4AJC1QLk7FTF6WFwEN1bnlZq27u0Xqcibj3RbKg5TrVpglpyEuY5KNhntvJbddfnjZ6e9Cli-6FYBPrFGshJKUemB36apJ57WDlGKmEKCaJLfBCuKVdrJGZd-uYV8sHKCEFQaWp7nDNVR5cGjLxNhG_oX_XXkkUh6qZrhgMO-IYjzLVMokKXOmYFA0Am90zU-v4UMN3vTcsrmPiB4dkwqIcN4RYKn6VM4WjkIUS0s0cyWa_DUn_63rBgZfcFr9URT14ppMlQRVu5PITOGBJMVxXCVy3CcXZXNWvwJkthNhxQ2vp8B_e6UBSuhEHD0SXchCsj41jY61jUVqmFbn99ZXSLvleuapU5sZyToKJpTG5MMMGeoGNKInAI'></script>
+<head><script type='text/javascript' nonce='kEETOIuL59p3urTbOAaYuQ==' src='https://contribution.usercontent.google.com/NJRnm3mH7FfFOQsWdFwGfvmWfwZPK9IDlYtimH0s8XOj9M1y_RKKzfKx8hAieBv3G2yqLVr3nhJNrp3L4bJnG7tX8QPJVtJyVZwNDaJtjTy3Epp2ZSvuMNKfRixgKpYQBAdBxCl_-JyZUsTAuTD90UBELMsfRggl-xpzq5gQj4nstc9YMFfyhHmndLgSEbJ9fFboj0X8j1r1otpuBPstxHzHLd4FmyCFpJaSKfXvyzwNHciy4Vgae5l2qb8Le63IRSdRz-JGu3-wmFrM6EiSK8m6DdA6kuIsZf_JSAIu-f2PTri8cOmrEVfhsIHR_G9Q7k2pbwtzlWXoTr4kdWp4rzcTTs6mPGtkuTp6wS9UxvGFF3tn9QoISYqMzknDkXMesDJvcQbfGDkmj6Y4sK5EuINgUJzFCUwGuZkS9aknadTBxoyZU7fi6HkWVVYxyHD-nRk46vKNgzIGcYVPiSrpDjyIPXmItnt8qtmqL8apxaxKwBxIaDxM6_qVNBeGFZPEsz1t5gjNgPIN94OcppdqxYA0dm7KaFw2tGalA24f42QTP6f4v2AiXfZAx2RfCZp1rourV4soqiVd7kIHdEDZVWCoj9yXq65VSr5oqP_4i5ihoCupIrfrvaeZEGDgVoo6eaP_rnngMuJ9NumFlFrQ_1ApuVyuK2EFMcxgFlgR23uayImeZPy4fjE-tXJfI1aNHvVtrLwKd8_3FRKShSFLUnBY9AcAHXLJhHuD90B2c1I'></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>無限猜猜我是誰 - Guess Who Unlimited</title>
@@ -120,6 +120,35 @@
             </div>
             <p class="text-xs text-sky-200 mb-3" data-i18n="guessModalSub">點選以下尚未排除的角色，猜中自己頭上的角色即過關（猜錯扣 1 顆心）</p>
             <div id="guess-modal-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 overflow-y-auto custom-scroll p-1 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- 人物簡介浮動視窗（Mouseover / 手機長按顯示） -->
+    <div id="bio-tooltip" class="hidden fixed z-[70] w-72 sm:w-80 max-w-[90vw] pointer-events-none">
+        <div class="glass-card rounded-2xl p-3.5 bg-slate-950/95 border border-cyan-400/55 shadow-[0_12px_40px_rgba(0,0,0,0.65)]">
+            <div class="flex items-center gap-2.5 mb-2">
+                <img id="bio-tt-img" alt="" referrerpolicy="no-referrer" class="hidden w-11 h-11 rounded-xl object-cover object-top border border-amber-400/60 shrink-0">
+                <div class="min-w-0 flex-1">
+                    <div id="bio-tt-name" class="text-sm font-black text-amber-300 truncate">-</div>
+                    <div id="bio-tt-sub" class="text-[11px] font-bold text-cyan-300 truncate"></div>
+                </div>
+            </div>
+            <p id="bio-tt-desc" class="text-xs text-sky-100/95 leading-relaxed line-clamp-5"></p>
+        </div>
+    </div>
+
+    <!-- 手機長按簡介關閉遮罩（點擊任意處關閉） -->
+    <div id="bio-mobile-modal" onclick="app.hideBioTooltip(true)" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-5 max-w-sm w-full bg-slate-950/95 border border-cyan-400/60 animate-pop">
+            <div class="flex items-center gap-3 mb-3">
+                <img id="bio-m-img" alt="" referrerpolicy="no-referrer" class="hidden w-14 h-14 rounded-2xl object-cover object-top border-2 border-amber-400/70 shrink-0">
+                <div class="min-w-0 flex-1">
+                    <div id="bio-m-name" class="text-base font-black text-amber-300 truncate">-</div>
+                    <div id="bio-m-sub" class="text-xs font-bold text-cyan-300 truncate"></div>
+                </div>
+                <button type="button" onclick="app.hideBioTooltip(true)" class="w-7 h-7 rounded-full bg-white/10 text-xs font-black">✕</button>
+            </div>
+            <p id="bio-m-desc" class="text-xs sm:text-sm text-sky-100 leading-relaxed max-h-60 overflow-y-auto custom-scroll"></p>
         </div>
     </div>
 
@@ -380,6 +409,9 @@
                         <div id="incoming-q-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1"></div>
                     </div>
 
+                    <!-- 快捷是非題（一按即問） -->
+                    <div id="quick-ask-bar" class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1"></div>
+
                     <!-- 提問輸入框：強制「我是不是...」開頭 -->
                     <div class="space-y-1.5">
                         <div class="flex items-stretch gap-1.5">
@@ -515,6 +547,9 @@
                 qaEmptyMine: "尚未提問！輸入「我是不是...」發問，並可在此翻查每個人分別的回答。",
                 qaEmptyAll: "目前未有任何提問，快輸入「我是不是...」開始！",
                 noAnswersYet: "尚無人回答...",
+                bioLoading: "⏳ 正在載入人物簡介...",
+                bioCustom: "✏️ 玩家自訂角色",
+                bioFallback: "暫無詳細簡介。",
                 guessModalTitle: "🎯 猜猜「我」是誰",
                 guessModalSub: "點選以下尚未排除的角色，猜中自己頭上的角色即過關（猜錯扣 1 顆心）",
                 btnRematch: "🔄 換新人物再戰一局",
@@ -612,6 +647,9 @@
                 qaEmptyMine: "No questions yet! Ask 'Am I ...' and review everyone's individual answers here.",
                 qaEmptyAll: "No questions yet. Start by asking 'Am I ...'!",
                 noAnswersYet: "No answers yet...",
+                bioLoading: "⏳ Loading character bio...",
+                bioCustom: "✏️ Custom player-defined character",
+                bioFallback: "No bio available.",
                 guessModalTitle: "🎯 Guess Who I Am",
                 guessModalSub: "Tap a remaining character below to guess your own identity (-1 heart if wrong)",
                 btnRematch: "🔄 New Characters Rematch",
@@ -830,6 +868,146 @@
             ]
         };
 
+
+        // =========================================================================
+        // 1.5 純前端 AI 特徵推理庫（支援主動二分法提問＋簡介/標籤語意答題）
+        // =========================================================================
+        const REAL_CATS = new Set(['hk_stars', 'global_stars']);
+        const FICTION_CATS = new Set(['anime', 'movies', 'cartoons']);
+
+        const AI_FEATURES = [
+            {
+                id: 'male', zh: '男性？', en: 'male?', quick: true,
+                rx: /(男|男仔|男人|男性|男士|雄性|阿叔|阿伯|\bmale\b|\bman\b|\bboy\b)/i,
+                match: (c, b) => {
+                    const t = `${c.tags||''}`;
+                    if (/(^|,)男(,|$)/.test(t)) return true;
+                    if (/(^|,)女(,|$)/.test(t)) return false;
+                    if (/\b(he is|his |him |actor|businessman|male)\b|男演員|男歌手|男運動員|他是/.test(b)) return true;
+                    if (/\b(she is|her |actress|female)\b|女演員|女歌手|女運動員|她是/.test(b)) return false;
+                    return null;
+                }
+            },
+            {
+                id: 'female', zh: '女性？', en: 'female?', quick: true,
+                rx: /(女|女仔|女人|女性|女士|雌性|女生|\bfemale\b|\bwoman\b|\bgirl\b)/i,
+                match: (c, b) => {
+                    const t = `${c.tags||''}`;
+                    if (/(^|,)女(,|$)/.test(t)) return true;
+                    if (/(^|,)男(,|$)/.test(t)) return false;
+                    if (/\b(she is|her |actress|female)\b|女演員|女歌手|女運動員|她是/.test(b)) return true;
+                    if (/\b(he is|his |him |actor|male)\b|男演員|男歌手|男運動員|他是/.test(b)) return false;
+                    return null;
+                }
+            },
+            {
+                id: 'real', zh: '真實存在的人？', en: 'a real person?', quick: true,
+                rx: /(真人|真實|現實|歷史人物|明星|名人|real person|real human|real life)/i,
+                match: (c) => REAL_CATS.has(c.cat) ? true : (FICTION_CATS.has(c.cat) ? false : null)
+            },
+            {
+                id: 'fictional', zh: '虛構角色？', en: 'a fictional character?', quick: false,
+                rx: /(虛構|二次元|虛擬|假嘅|fictional|character)/i,
+                match: (c) => FICTION_CATS.has(c.cat) ? true : (REAL_CATS.has(c.cat) ? false : null)
+            },
+            {
+                id: 'anime', zh: '動漫角色？', en: 'an anime character?', quick: true,
+                rx: /(動漫|動畫|漫畫|anime|manga)/i,
+                match: (c, b) => c.cat === 'anime' || /動漫|動畫|漫畫|anime|manga/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'movies', zh: '電影角色？', en: 'a movie character?', quick: false,
+                rx: /(電影角色|戲入面|電影|movie character|film)/i,
+                match: (c, b) => c.cat === 'movies' || /電影|marvel|dc|星戰|魔戒|哈利波特/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'cartoon', zh: '卡通角色？', en: 'a cartoon character?', quick: false,
+                rx: /(卡通|迪士尼|彼思|disney|pixar|cartoon)/i,
+                match: (c, b) => c.cat === 'cartoons' || /迪士尼|彼思|disney|pixar|卡通/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'hk', zh: '香港人或香港角色？', en: 'from Hong Kong?', quick: true,
+                rx: /(香港|港產|本地|hong kong|\bhk\b)/i,
+                match: (c, b) => c.cat === 'hk_stars' || /香港|hong kong/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'japan', zh: '來自日本或日本作品？', en: 'Japanese?', quick: false,
+                rx: /(日本|日系|japan|japanese)/i,
+                match: (c, b) => c.cat === 'anime' || /日本|japan|japanese|吉卜力|寶可夢|任天堂/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'usa', zh: '來自美國或歐美作品？', en: 'American or Western?', quick: false,
+                rx: /(美國|歐美|外國|西方|荷里活|英國|american|usa|western|british|hollywood)/i,
+                match: (c, b) => /美國|英國|marvel|dc|迪士尼|彼思|星戰|american|british|united states|hollywood/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'singer', zh: '歌手或音樂人？', en: 'a singer or musician?', quick: true,
+                rx: /(歌手|唱歌|音樂|樂隊|樂手|singer|musician|music|pop star)/i,
+                match: (c, b) => /歌手|音樂|樂隊|singer|musician|composer|vocalist/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'actor', zh: '演員？', en: 'an actor?', quick: true,
+                rx: /(演員|影星|拍戲|演戲|actor|actress)/i,
+                match: (c, b) => /演員|喜劇|功夫|actor|actress/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'athlete', zh: '運動員？', en: 'an athlete?', quick: true,
+                rx: /(運動員|運動|波|足球|籃球|劍擊|游泳|跑|athlete|sport|football|soccer|basketball)/i,
+                match: (c, b) => /運動員|足球|籃球|劍擊|游泳|athlete|footballer|basketball|olympic|baseball|sprinter/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'hero', zh: '超級英雄？', en: 'a superhero?', quick: true,
+                rx: /(英雄|超英|超級英雄|超能力|marvel|漫威|\bdc\b|superhero|hero)/i,
+                match: (c, b) => /英雄|marvel|dc|superhero/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'villain', zh: '反派角色？', en: 'a villain?', quick: false,
+                rx: /(反派|壞人|奸角|魔王|villain|evil|antagonist)/i,
+                match: (c, b) => /反派|villain|antagonist/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'animal', zh: '動物或非人類生物？', en: 'an animal or creature?', quick: true,
+                rx: /(動物|貓|狗|豬|熊|鴨|鼠|怪獸|怪物|外星人|機械人|animal|creature|monster|robot|alien)/i,
+                match: (c, b) => /動物|貓|狗|豬|鼠|怪獸|怪物|外星人|機械人|寶可夢|雪人|玩具|robot|alien|mouse|duck|cat|dog|bear|panda|pokemon/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'glasses', zh: '戴眼鏡？', en: 'wearing glasses?', quick: true,
+                rx: /(眼鏡|墨鏡|太陽眼鏡|glasses|sunglasses)/i,
+                match: (c, b) => /眼鏡|glasses|sunglasses/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'beard', zh: '有鬍鬚？', en: 'having facial hair?', quick: false,
+                rx: /(鬍|鬚|鬍子|鬍鬚|beard|mustache|moustache)/i,
+                match: (c, b) => /鬍鬚|鬍|beard|mustache|moustache/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'bald', zh: '光頭？', en: 'bald?', quick: false,
+                rx: /(光頭|冇頭髮|無頭髮|bald)/i,
+                match: (c, b) => /光頭|bald/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'magic', zh: '懂魔法或武功？', en: 'using magic or martial arts?', quick: false,
+                rx: /(魔法|巫師|法術|武功|功夫|忍者|劍|magic|wizard|martial arts|kung fu|ninja|sword)/i,
+                match: (c, b) => /魔法|功夫|忍者|武士|劍|鬼滅|賽亞人|咒術|鍊金術|wizard|magic|martial arts|ninja|sword/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'science_art', zh: '科學家、畫家或商人？', en: 'a scientist, artist, or entrepreneur?', quick: false,
+                rx: /(科學家|畫家|藝術家|商人|老闆|科技|scientist|painter|artist|businessman|entrepreneur)/i,
+                match: (c, b) => /科學家|畫家|商人|scientist|physicist|painter|artist|entrepreneur|businessman/i.test(`${c.tags||''} ${b}`)
+            },
+            {
+                id: 'deceased', zh: '已經離世？', en: 'deceased?', quick: false,
+                rx: /(過身|死咗|已故|離世|去世|仲在生|在世|deceased|died|dead|alive)/i,
+                match: (c, b) => {
+                    if (!REAL_CATS.has(c.cat)) return false;
+                    if (!b) return null;
+                    if (/was a |was an |died |逝世|已故|去世|\d{4}年.*—.*\d{4}年|\(\d{4}\s*[–-]\s*\d{4}\)/.test(b)) return true;
+                    if (/is a |is an |生於/.test(b)) return false;
+                    return null;
+                }
+            }
+        ];
+
         // =========================================================================
         // 2. Web Audio 合成音效
         // =========================================================================
@@ -891,6 +1069,11 @@
                 this.myEliminated = new Set();
                 this.leftTab = 'others';
                 this.qaTab = 'mine';
+                this.bioCache = {};
+                this.activeBioCardId = null;
+                this.suppressNextClick = false;
+                this.botMemory = {};
+                this.botLoopInterval = null;
                 this.lastStageKey = '';
                 this.lastQrUrl = '';
                 this.pendingInviteCode = '';
@@ -1327,7 +1510,16 @@
                 } catch (e) {}
             }
 
+            stopBotBrainLoop() {
+                if (this.botLoopInterval) {
+                    clearInterval(this.botLoopInterval);
+                    this.botLoopInterval = null;
+                }
+                this.botMemory = {};
+            }
+
             leaveRoom(silent = false) {
+                this.stopBotBrainLoop();
                 if (!silent) this.gracefulDisconnect();
                 const c = this.mqttClient; this.mqttClient = null;
                 setTimeout(() => { try { c?.end(true); } catch (e) {} }, 120);
@@ -1497,21 +1689,22 @@
                 const key = `${data.status}_${data.gameId}`;
 
                 if (data.status === 'lobby') {
-                    if (this.lastStageKey !== key) { this.showView('view-lobby'); this.lastStageKey = key; }
+                    if (this.lastStageKey !== key) { this.stopBotBrainLoop(); this.showView('view-lobby'); this.lastStageKey = key; }
                     this.renderLobby(data);
                 } else if (data.status === 'playing') {
                     if (this.lastStageKey !== key) {
                         this.myEliminated.clear();
-                        this.secretHidden = false;
                         this.showView('view-game');
                         this.lastStageKey = key;
                         this.renderGameBoard(data);
+                        if (this.isHost) this.startBotBrainLoop(data);
                     } else if (forceText) {
                         this.renderGameBoard(data);
                     }
                     this.renderGameDynamic(data);
                 } else if (data.status === 'result') {
                     if (this.lastStageKey !== key) {
+                        this.stopBotBrainLoop();
                         this.showView('view-result');
                         this.lastStageKey = key;
                         this.renderResult(data, false);
@@ -1697,7 +1890,9 @@
                         characters(sort: FAVOURITES_DESC) {
                             id
                             name { full native }
+                            gender
                             image { medium }
+                            description(asHtml: false)
                             media(perPage: 1, sort: POPULARITY_DESC) {
                                 nodes { title { native romaji english } }
                             }
@@ -1722,15 +1917,24 @@
                         .map(c => {
                             const m = c.media?.nodes?.[0]?.title;
                             const sub = m ? (m.native || m.english || m.romaji || '') : 'Anime';
+                            const rawDesc = String(c.description || '')
+                                .replace(/~!.*?!~/gs, '')
+                                .replace(/__([^_]+)__/g, '$1')
+                                .replace(/\*\*([^*]+)\*\*/g, '$1')
+                                .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                                .replace(/\s+/g, ' ')
+                                .trim()
+                                .slice(0, 220);
                             return {
                                 id: `ani_${c.id}`,
                                 zh: c.name.native || c.name.full,
                                 en: c.name.full || c.name.native,
                                 sub: sub.slice(0, 16),
                                 img: c.image.medium,
+                                bio: rawDesc,
                                 emoji: '✨',
                                 cat: 'anime',
-                                tags: '動漫,二次元'
+                                tags: `動漫,二次元,虛構,日本${c.gender === 'Male' ? ',男' : (c.gender === 'Female' ? ',女' : '')}`
                             };
                         });
                 } catch (e) {
@@ -1997,7 +2201,173 @@
                 if (this.roomData) this.renderGameDynamic(this.roomData);
             }
 
+            bindBioInteractions(el, card) {
+                if (!el || !card) return;
+                // 桌面版：Mouseover / Mousemove 顯示浮動簡介
+                el.addEventListener('mouseenter', (e) => {
+                    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+                        this.showBioTooltip(card, e, false);
+                    }
+                });
+                el.addEventListener('mousemove', (e) => {
+                    if (this.activeBioCardId === card.id && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+                        this.positionBioTooltip(e);
+                    }
+                });
+                el.addEventListener('mouseleave', () => {
+                    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+                        this.hideBioTooltip(false);
+                    }
+                });
+
+                // 手機／平板：長按 420ms 顯示簡介視窗，並防止誤觸翻牌排除
+                let pressTimer = null;
+                let startX = 0, startY = 0;
+                const cancelPress = () => {
+                    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+                };
+                el.addEventListener('touchstart', (e) => {
+                    if (e.touches.length !== 1) return;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    cancelPress();
+                    pressTimer = setTimeout(() => {
+                        pressTimer = null;
+                        this.suppressNextClick = true;
+                        if (navigator.vibrate) try { navigator.vibrate(20); } catch (err) {}
+                        this.showBioTooltip(card, null, true);
+                        setTimeout(() => { this.suppressNextClick = false; }, 450);
+                    }, 420);
+                }, { passive: true });
+                el.addEventListener('touchmove', (e) => {
+                    if (!pressTimer || e.touches.length !== 1) return;
+                    if (Math.abs(e.touches[0].clientX - startX) > 12 || Math.abs(e.touches[0].clientY - startY) > 12) {
+                        cancelPress();
+                    }
+                }, { passive: true });
+                el.addEventListener('touchend', cancelPress, { passive: true });
+                el.addEventListener('touchcancel', cancelPress, { passive: true });
+                el.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                });
+            }
+
+            positionBioTooltip(e) {
+                const tt = document.getElementById('bio-tooltip');
+                if (!tt || !e) return;
+                const pad = 14;
+                const w = tt.offsetWidth || 300;
+                const h = tt.offsetHeight || 150;
+                let left = e.clientX + 16;
+                let top = e.clientY + 16;
+                if (left + w + pad > window.innerWidth) left = Math.max(pad, e.clientX - w - 16);
+                if (top + h + pad > window.innerHeight) top = Math.max(pad, window.innerHeight - h - pad);
+                tt.style.left = `${left}px`;
+                tt.style.top = `${top}px`;
+            }
+
+            async fetchCardBio(card) {
+                const cacheKey = `${this.lang}_${card.id}`;
+                if (this.bioCache[cacheKey]) return this.bioCache[cacheKey];
+                if (card.textOnly) return this.t('bioCustom');
+
+                const queries = [];
+                if (this.lang === 'zh') {
+                    if (card.zh) queries.push({ host: 'zh.wikipedia.org', title: card.zh });
+                    if (card.wiki) queries.push({ host: 'en.wikipedia.org', title: card.wiki });
+                } else {
+                    if (card.wiki) queries.push({ host: 'en.wikipedia.org', title: card.wiki });
+                    if (card.en) queries.push({ host: 'en.wikipedia.org', title: card.en });
+                }
+
+                for (const q of queries) {
+                    try {
+                        const ctrl = new AbortController();
+                        const tm = setTimeout(() => ctrl.abort(), 4000);
+                        const url = `https://${q.host}/api/rest_v1/page/summary/${encodeURIComponent(q.title)}`;
+                        const res = await fetch(url, { signal: ctrl.signal });
+                        clearTimeout(tm);
+                        if (!res.ok) continue;
+                        const json = await res.json();
+                        const extract = String(json?.extract || '').trim();
+                        if (extract && json?.type !== 'disambiguation') {
+                            this.bioCache[cacheKey] = extract;
+                            return extract;
+                        }
+                    } catch (e) {}
+                }
+
+                if (card.bio) {
+                    this.bioCache[cacheKey] = card.bio;
+                    return card.bio;
+                }
+                const fallback = card.tags ? `${card.sub ? card.sub + ' · ' : ''}${card.tags}` : this.t('bioFallback');
+                this.bioCache[cacheKey] = fallback;
+                return fallback;
+            }
+
+            async showBioTooltip(card, mouseEvent, isMobileModal) {
+                if (!card) return;
+                this.activeBioCardId = card.id;
+                const name = this.getCardName(card);
+                const sub = card.sub || '';
+                const cacheKey = `${this.lang}_${card.id}`;
+                const initialDesc = this.bioCache[cacheKey] || (card.textOnly ? this.t('bioCustom') : this.t('bioLoading'));
+
+                if (isMobileModal) {
+                    const modal = document.getElementById('bio-mobile-modal');
+                    const img = document.getElementById('bio-m-img');
+                    document.getElementById('bio-m-name').textContent = name;
+                    document.getElementById('bio-m-sub').textContent = sub;
+                    document.getElementById('bio-m-desc').textContent = initialDesc;
+                    if (card.img && !card.textOnly) { img.src = card.img; img.classList.remove('hidden'); }
+                    else { img.classList.add('hidden'); }
+                    modal.classList.remove('hidden');
+                } else {
+                    const tt = document.getElementById('bio-tooltip');
+                    const img = document.getElementById('bio-tt-img');
+                    document.getElementById('bio-tt-name').textContent = name;
+                    document.getElementById('bio-tt-sub').textContent = sub;
+                    document.getElementById('bio-tt-desc').textContent = initialDesc;
+                    if (card.img && !card.textOnly) { img.src = card.img; img.classList.remove('hidden'); }
+                    else { img.classList.add('hidden'); }
+                    tt.classList.remove('hidden');
+                    if (mouseEvent) this.positionBioTooltip(mouseEvent);
+                }
+
+                if (!this.bioCache[cacheKey] && !card.textOnly) {
+                    const bioText = await this.fetchCardBio(card);
+                    if (this.activeBioCardId === card.id) {
+                        const targetId = isMobileModal ? 'bio-m-desc' : 'bio-tt-desc';
+                        const descEl = document.getElementById(targetId);
+                        if (descEl) descEl.textContent = bioText;
+                    }
+                }
+            }
+
+            hideBioTooltip(isMobileModal) {
+                this.activeBioCardId = null;
+                if (isMobileModal) document.getElementById('bio-mobile-modal')?.classList.add('hidden');
+                else document.getElementById('bio-tooltip')?.classList.add('hidden');
+            }
+
+            renderQuickAskBar() {
+                const bar = document.getElementById('quick-ask-bar');
+                if (!bar) return;
+                bar.innerHTML = '';
+                AI_FEATURES.filter(f => f.quick).forEach(f => {
+                    const label = this.lang === 'en' ? f.en : f.zh;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'px-2.5 py-1 rounded-full bg-white/10 hover:bg-cyan-400/25 border border-white/15 hover:border-cyan-300 text-[11px] font-bold text-sky-100 whitespace-nowrap shrink-0 transition';
+                    btn.textContent = label;
+                    btn.onclick = () => this.sendQuestion(label);
+                    bar.appendChild(btn);
+                });
+            }
+
             renderGameBoard(data) {
+                this.renderQuickAskBar();
                 const cards = data.cards || [];
                 document.getElementById('board-total-count').textContent = String(cards.length);
                 document.getElementById('btn-host-end-game')?.classList.toggle('hidden', !this.isHost);
@@ -2031,7 +2401,8 @@
                             </div>
                         `;
                     }
-                    div.onclick = () => this.toggleEliminateCard(c.id);
+                    div.onclick = () => { if (!this.suppressNextClick) this.toggleEliminateCard(c.id); };
+                    this.bindBioInteractions(div, c);
                     grid.appendChild(div);
                 });
 
@@ -2143,6 +2514,7 @@
                                 </div>
                             `;
                         }
+                        if (c) this.bindBioInteractions(cardDiv, c);
                         othersBox.appendChild(cardDiv);
                     });
                 }
@@ -2233,13 +2605,13 @@
             }
 
             // ==================== 9. 提問（我是不是...）、回答與猜測 ====================
-            sendQuestion() {
+            sendQuestion(overrideText = null) {
                 if (!this.roomData || this.roomData.status !== 'playing') return;
                 const inp = document.getElementById('input-ask-q');
-                const raw = (inp?.value || '').trim();
+                const raw = (overrideText !== null ? String(overrideText) : (inp?.value || '')).trim();
                 if (!raw) return;
                 sfx.click();
-                inp.value = '';
+                if (overrideText === null && inp) inp.value = '';
 
                 const prefix = this.t('askPrefix');
                 const fullText = raw.toLowerCase().startsWith(prefix.trim().toLowerCase()) ? raw : `${prefix}${raw}`;
@@ -2360,12 +2732,15 @@
                 }
 
                 if (act.type === 'answer' && act.qid && act.fromId) {
+                    let targetQ = null;
                     const qaLog = (this.wsState.qaLog || []).map(q => {
                         if (q.id !== act.qid) return q;
                         const answers = { ...(q.answers || {}), [act.fromId]: { name: act.name, avatar: act.avatar, vote: act.vote } };
-                        return { ...q, answers };
+                        targetQ = { ...q, answers };
+                        return targetQ;
                     });
                     await this.publishState({ qaLog });
+                    if (targetQ) this.processBotQuestionFeedback(targetQ);
                     return;
                 }
 
@@ -2422,35 +2797,246 @@
                 }
             }
 
-            botAnswerQuestion(qObj, bot) {
+            async botAnswerQuestion(qObj, bot) {
                 if (!this.wsState || this.wsState.status !== 'playing') return;
                 const askerSecId = (this.wsState.secrets || {})[qObj.fromId];
                 const card = (this.wsState.cards || []).find(c => c.id === askerSecId);
-                const q = String(qObj.text || '').toLowerCase();
-                const tags = `${card?.tags || ''} ${card?.zh || ''} ${card?.en || ''} ${card?.sub || ''}`.toLowerCase();
+                if (!card) return;
+
+                // 取得角色簡介（支援維基百科摘要＋AniList 簡介），提升答題準確率
+                let bioText = card.bio || '';
+                if (!bioText && !card.textOnly) {
+                    try { bioText = await this.fetchCardBio(card); } catch (e) {}
+                }
+                if (!this.wsState || this.wsState.status !== 'playing') return;
+
+                const cleanQ = String(qObj.text || '')
+                    .replace(/^(我是不是|我係咪|am\s+i\s*)/i, '')
+                    .trim()
+                    .toLowerCase();
+                const fullInfo = `${card.zh || ''} ${card.en || ''} ${card.sub || ''} ${card.tags || ''} ${bioText || ''}`.toLowerCase();
 
                 let vote = 'unsure';
-                const checks = [
-                    [/男|male|man|boy/, '男'],
-                    [/女|female|woman|girl/, '女'],
-                    [/眼鏡|glasses/, '眼鏡'],
-                    [/鬍|beard|mustache/, '鬍鬚'],
-                    [/光頭|bald/, '光頭'],
-                    [/動漫|anime/, '動漫'],
-                    [/香港|hk|hong kong/, '香港'],
-                    [/歌手|singer|音樂/, '歌手'],
-                    [/演員|actor|電影/, '演員'],
-                    [/運動|sport|球|劍/, '運動員'],
-                    [/英雄|hero|marvel|dc/, '英雄'],
-                    [/動物|貓|狗|豬|熊|鴨|鼠|animal/, '動物']
-                ];
-                for (const [rx, kw] of checks) {
-                    if (rx.test(q)) {
-                        vote = tags.includes(kw) ? 'yes' : 'no';
+
+                // 1) 若是電腦自己發出的結構化特徵題，直接用精準特徵判定
+                if (qObj.featureId) {
+                    const feat = AI_FEATURES.find(f => f.id === qObj.featureId);
+                    if (feat) {
+                        const res = feat.match(card, bioText);
+                        if (res === true) vote = 'yes';
+                        else if (res === false) vote = 'no';
+                    }
+                }
+
+                // 2) 比對 22 組語意特徵庫
+                if (vote === 'unsure') {
+                    for (const f of AI_FEATURES) {
+                        if (f.rx.test(cleanQ)) {
+                            let res = f.match(card, bioText);
+                            if (f.id === 'deceased' && /(仲在生|在世|alive)/i.test(cleanQ) && res !== null) {
+                                res = !res;
+                            }
+                            if (res === true) vote = 'yes';
+                            else if (res === false) vote = 'no';
+                            break;
+                        }
+                    }
+                }
+
+                // 3) 關鍵字全文比對（顏色、作品名、常見名詞直接查標籤＋維基簡介）
+                if (vote === 'unsure') {
+                    const extraChecks = [
+                        [/黃色|yellow/, /黃色|yellow|皮卡丘|海綿寶寶|迷你兵|布甸狗/],
+                        [/紅色|red/, /紅色|紅帽|red|蜘蛛俠|鐵甲奇俠|瑪利歐/],
+                        [/藍色|blue/, /藍色|blue|多啦a夢|音速小子|史迪仔|艾莎/],
+                        [/綠色|green/, /綠色|綠帽|green|變形俠醫|史力加|尤達|路易吉/],
+                        [/粉紅|pink/, /粉紅|pink|卡比|派大星|安妮亞/],
+                        [/白色|white/, /白色|white|雪寶|玉桂狗|史努比|五條悟/],
+                        [/戴帽|帽|hat|cap/, /帽|hat|cap|草帽|海盜|路飛|瑪利歐|路易吉|胡迪|卓別林|廚師|機師|魔術師/],
+                        [/海盜|pirate/, /海盜|pirate|路飛|積克/],
+                        [/偵探|detective/, /偵探|detective|柯南|福爾摩斯/],
+                        [/公主|princess|女王|女皇|queen/, /公主|女王|女皇|princess|queen/],
+                        [/小孩|細路|小朋友|child|kid/, /小孩|小丸子|小新|安妮亞|柯南|child|kid/]
+                    ];
+                    for (const [qRx, aRx] of extraChecks) {
+                        if (qRx.test(cleanQ)) {
+                            vote = aRx.test(fullInfo) ? 'yes' : 'no';
+                            break;
+                        }
+                    }
+                }
+
+                // 4) 若問題中提到具體詞彙（2字以上中文或4字母以上英文）直接出現在角色資料中 -> 答「是」
+                if (vote === 'unsure') {
+                    const stopWords = new Set(['是不是','係咪','一個','一位','有冇','有無','可以','能夠','相關','有關','人物','角色','東西','什麼','甚麼','關於']);
+                    const tokens = (cleanQ.match(/[\u4e00-\u9fff]{2,}|[a-z]{4,}/g) || []).filter(w => !stopWords.has(w));
+                    if (tokens.length > 0 && tokens.some(tok => fullInfo.includes(tok))) {
+                        vote = 'yes';
+                    }
+                }
+
+                this.handleRoomAction({ type: 'answer', qid: qObj.id, fromId: bot.id, name: bot.name, avatar: bot.avatar, vote });
+            }
+
+            startBotBrainLoop(data) {
+                this.stopBotBrainLoop();
+                if (!this.isHost || !data || data.status !== 'playing') return;
+
+                const players = Object.values(data.players || {});
+                const bots = players.filter(p => p.isBot);
+                if (bots.length === 0) return;
+
+                const cards = data.cards || [];
+                const secrets = data.secrets || {};
+                const now = Date.now();
+
+                // 為每個 AI 初始化獨立候選池（自動排除其他玩家頭上已經看到的秘密角色）
+                bots.forEach((b, idx) => {
+                    const otherSecrets = new Set(
+                        Object.entries(secrets).filter(([uid]) => uid !== b.id).map(([, cid]) => cid)
+                    );
+                    const possible = cards.filter(c => !otherSecrets.has(c.id));
+                    this.botMemory[b.id] = {
+                        candidates: possible.length > 0 ? possible : [...cards],
+                        askedFeatures: new Set(),
+                        pendingQid: null,
+                        pendingFeatureId: null,
+                        pendingAskedAt: 0,
+                        askedCount: 0,
+                        nextActionAt: now + 4500 + idx * 3500
+                    };
+                });
+
+                this.botLoopInterval = setInterval(() => this.tickBotBrains(), 1800);
+            }
+
+            processBotQuestionFeedback(qObj) {
+                if (!this.isHost || !qObj) return;
+                const mem = this.botMemory[qObj.fromId];
+                if (!mem || mem.pendingQid !== qObj.id) return;
+
+                const players = Object.values(this.roomData?.players || {});
+                const otherHumans = players.filter(p => !p.isBot && p.id !== qObj.fromId);
+                const ansList = Object.entries(qObj.answers || {});
+                const humanAnswered = otherHumans.some(h => !!(qObj.answers || {})[h.id]);
+
+                // 等到有真人回答（若房內無其他真人則等其他 AI 回答）才進行篩選排除
+                if (otherHumans.length > 0 && !humanAnswered) return;
+                if (ansList.length === 0) return;
+
+                const votes = ansList.map(([, a]) => a.vote);
+                const y = votes.filter(v => v === 'yes').length;
+                const n = votes.filter(v => v === 'no').length;
+
+                if (mem.pendingFeatureId && (y > 0 || n > 0) && y !== n) {
+                    const expected = y > n;
+                    const feat = AI_FEATURES.find(f => f.id === mem.pendingFeatureId);
+                    if (feat) {
+                        const filtered = mem.candidates.filter(c => {
+                            const m = feat.match(c, c.bio || '');
+                            if (m === null) return true;
+                            return m === expected;
+                        });
+                        if (filtered.length > 0) mem.candidates = filtered;
+                    }
+                }
+
+                mem.pendingQid = null;
+                mem.pendingFeatureId = null;
+                mem.nextActionAt = Date.now() + 4500 + Math.floor(Math.random() * 3500);
+            }
+
+            tickBotBrains() {
+                if (!this.isHost || !this.wsState || this.wsState.status !== 'playing') {
+                    this.stopBotBrainLoop();
+                    return;
+                }
+                const now = Date.now();
+                const players = Object.values(this.roomData?.players || {});
+                const bots = players.filter(p => p.isBot);
+                const solved = this.wsState.solvedOrder || [];
+                const lives = this.wsState.lives || {};
+
+                for (const bot of bots) {
+                    const mem = this.botMemory[bot.id];
+                    if (!mem) continue;
+                    if (solved.some(s => s.uid === bot.id)) continue;
+                    if ((lives[bot.id] ?? 2) <= 0) continue;
+
+                    if (mem.pendingQid) {
+                        if (now - mem.pendingAskedAt > 22000) {
+                            mem.pendingQid = null;
+                            mem.pendingFeatureId = null;
+                            mem.nextActionAt = now + 2000;
+                        }
+                        continue;
+                    }
+
+                    if (now < mem.nextActionAt) continue;
+
+                    // 情況 A：候選人數縮減至 <= 2（或已問超過 5 題且候選 <= 4）-> 主動提交猜測！
+                    if (mem.candidates.length <= 2 || (mem.askedCount >= 5 && mem.candidates.length <= 4)) {
+                        const pickIdx = Math.floor(Math.random() * mem.candidates.length);
+                        const pick = mem.candidates[pickIdx];
+                        if (pick) {
+                            mem.candidates = mem.candidates.filter(c => c.id !== pick.id);
+                            mem.nextActionAt = now + 7000;
+                            this.handleRoomAction({ type: 'guess', fromId: bot.id, cardId: pick.id });
+                        }
+                        break;
+                    }
+
+                    // 情況 B：使用「二分法」挑選最接近 50/50 分割剩餘候選池的問題主動提問
+                    let bestFeat = null;
+                    let bestScore = Infinity;
+                    const half = mem.candidates.length / 2;
+
+                    for (const f of AI_FEATURES) {
+                        if (mem.askedFeatures.has(f.id)) continue;
+                        let yesCnt = 0, noCnt = 0;
+                        mem.candidates.forEach(c => {
+                            const res = f.match(c, c.bio || '');
+                            if (res === true) yesCnt++;
+                            else if (res === false) noCnt++;
+                        });
+                        if (yesCnt === 0 || noCnt === 0) continue;
+                        const diff = Math.abs(yesCnt - half);
+                        if (diff < bestScore) {
+                            bestScore = diff;
+                            bestFeat = f;
+                        }
+                    }
+
+                    if (bestFeat) {
+                        mem.askedFeatures.add(bestFeat.id);
+                        mem.askedCount++;
+                        const prefix = this.t('askPrefix');
+                        const qBody = this.lang === 'en' ? bestFeat.en : bestFeat.zh;
+                        const qid = `qb_${bot.id}_${Date.now().toString(36)}`;
+                        mem.pendingQid = qid;
+                        mem.pendingFeatureId = bestFeat.id;
+                        mem.pendingAskedAt = now;
+
+                        const qObj = {
+                            id: qid,
+                            fromId: bot.id,
+                            fromName: bot.name,
+                            fromAvatar: bot.avatar,
+                            text: `${prefix}${qBody}`,
+                            featureId: bestFeat.id,
+                            answers: {}
+                        };
+                        this.handleRoomAction({ type: 'ask', q: qObj });
+                        break;
+                    } else {
+                        const pick = mem.candidates.shift();
+                        if (pick) {
+                            mem.nextActionAt = now + 8000;
+                            this.handleRoomAction({ type: 'guess', fromId: bot.id, cardId: pick.id });
+                        }
                         break;
                     }
                 }
-                this.handleRoomAction({ type: 'answer', qid: qObj.id, fromId: bot.id, name: bot.name, avatar: bot.avatar, vote });
             }
 
             // ==================== 10. 勝負結算與紙花 ====================
@@ -2488,6 +3074,7 @@
                         </div>
                         <div class="text-xs sm:text-sm font-black text-amber-300 truncate w-full">${this.escapeHtml(this.getCardName(c))}</div>
                     `;
+                    if (c) this.bindBioInteractions(box, c);
                     grid.appendChild(box);
                 });
 
