@@ -712,7 +712,7 @@
                 ["終結者", "Terminator", "Terminator (character)", "🤖", "男,機械人"],
                 ["哥斯拉", "Godzilla", "Godzilla", "🦖", "怪獸,日本"],
                 ["金剛", "King Kong", "King Kong", "🦍", "怪獸"],
-                ["ET外星人", "E.T.", "E.T. the Extra-Terrestrial", "👽", "外星人"],
+                ["ET外星人", "E.T.", "E.T. (character)", "👽", "外星人"],
                 ["死侍", "Deadpool", "Deadpool", "⚔️", "男,英雄,Marvel"],
                 ["狼人", "Wolverine", "Wolverine (character)", "🐺", "男,英雄,Marvel"],
                 ["薩諾斯", "Thanos", "Thanos", "🧤", "男,反派,Marvel"],
@@ -823,10 +823,10 @@
                 ["炭治郎", "Tanjiro Kamado", "Tanjiro Kamado", "🌊", "男,鬼滅,劍"],
                 ["禰豆子", "Nezuko Kamado", "Nezuko Kamado", "🎋", "女,鬼滅"],
                 ["柯南", "Conan Edogawa", "Jimmy Kudo", "🔍", "男,偵探,眼鏡"],
-                ["龍貓", "Totoro", "My Neighbor Totoro", "🌿", "動物,吉卜力"],
+                ["龍貓", "Totoro", "Totoro", "🌿", "動物,吉卜力"],
                 ["初音未來", "Hatsune Miku", "Hatsune Miku", "🎤", "女,歌手,藍髮"],
                 ["蠟筆小新", "Shinnosuke Nohara", "Shinnosuke Nohara", "🖍️", "男,小孩"],
-                ["櫻桃小丸子", "Maruko", "Chibi Maruko-chan", "👧", "女,小孩"],
+                ["櫻桃小丸子", "Maruko", "Momoko Sakura", "👧", "女,小孩"],
                 ["五條悟", "Satoru Gojo", "Satoru Gojo", "🕶️", "男,咒術,白髮"],
                 ["安妮亞", "Anya Forger", "Anya Forger", "🥜", "女,小孩,粉紅髮"],
                 ["埼玉", "Saitama", "Saitama (One-Punch Man)", "👊", "男,英雄,光頭"],
@@ -2266,42 +2266,80 @@
                 tt.style.top = `${top}px`;
             }
 
+            isWorkSummary(text) {
+                const s = String(text || '').trim();
+                if (!s) return false;
+                // 若明確標示為角色／人物，則非作品簡介
+                if (/(虛構角色|虛構人物|登場角色|主角之一|是一位.*角色|是一名.*角色|fictional character|titular character|protagonist of)/i.test(s)) {
+                    return false;
+                }
+                // 過濾電影、漫畫、動畫、小說、遊戲、系列作品條目
+                return /(是一部|系列電影|動畫電影|電視動畫|漫畫系列|奇幻小說|電子遊戲|媒體系列|is a \d{4}\b|is an? (american |japanese |british |computer-)?animated|is a media franchise|is a (manga|novel|film|television|video game) series)/i.test(s);
+            }
+
             async fetchCardBio(card) {
                 const cacheKey = `${this.lang}_${card.id}`;
                 if (this.bioCache[cacheKey]) return this.bioCache[cacheKey];
                 if (card.textOnly) return this.t('bioCustom');
 
+                const isFictional = FICTION_CATS.has(card.cat);
+
+                // 動漫角色若已從 AniList 取得專屬角色簡介，英文模式直接採用；中文模式若維基抓不到角色頁則以此為優先備案
+                if (this.lang === 'en' && card.cat === 'anime' && card.bio) {
+                    this.bioCache[cacheKey] = card.bio;
+                    return card.bio;
+                }
+
                 const queries = [];
                 if (this.lang === 'zh') {
+                    if (isFictional && card.zh) {
+                        // 非真實人類角色：優先查「(角色)」專頁，避免抓到同名電影／漫畫作品條目
+                        queries.push({ host: 'zh.wikipedia.org', title: `${card.zh} (角色)` });
+                        queries.push({ host: 'zh.wikipedia.org', title: `${card.zh}（角色）` });
+                    }
                     if (card.zh) queries.push({ host: 'zh.wikipedia.org', title: card.zh });
+                    if (isFictional && card.en && !/\(character\)/i.test(card.wiki || '')) {
+                        queries.push({ host: 'en.wikipedia.org', title: `${card.en} (character)` });
+                    }
                     if (card.wiki) queries.push({ host: 'en.wikipedia.org', title: card.wiki });
                 } else {
+                    if (isFictional && card.en && !/\(character\)/i.test(card.wiki || '')) {
+                        queries.push({ host: 'en.wikipedia.org', title: `${card.en} (character)` });
+                    }
                     if (card.wiki) queries.push({ host: 'en.wikipedia.org', title: card.wiki });
                     if (card.en) queries.push({ host: 'en.wikipedia.org', title: card.en });
                 }
 
+                let workFallback = '';
                 for (const q of queries) {
                     try {
                         const ctrl = new AbortController();
-                        const tm = setTimeout(() => ctrl.abort(), 4000);
+                        const tm = setTimeout(() => ctrl.abort(), 3800);
                         const url = `https://${q.host}/api/rest_v1/page/summary/${encodeURIComponent(q.title)}`;
                         const res = await fetch(url, { signal: ctrl.signal });
                         clearTimeout(tm);
                         if (!res.ok) continue;
                         const json = await res.json();
                         const extract = String(json?.extract || '').trim();
-                        if (extract && json?.type !== 'disambiguation') {
-                            this.bioCache[cacheKey] = extract;
-                            return extract;
+                        if (!extract || json?.type === 'disambiguation') continue;
+
+                        if (isFictional && this.isWorkSummary(extract)) {
+                            if (!workFallback) workFallback = extract;
+                            continue; // 跳過作品簡介，繼續尋找角色條目
                         }
+                        this.bioCache[cacheKey] = extract;
+                        return extract;
                     } catch (e) {}
                 }
 
+                // 若為 AniList 動漫角色，優先使用 AniList 角色簡介（優於維基作品頁）
                 if (card.bio) {
                     this.bioCache[cacheKey] = card.bio;
                     return card.bio;
                 }
-                const fallback = card.tags ? `${card.sub ? card.sub + ' · ' : ''}${card.tags}` : this.t('bioFallback');
+                const fallback = card.tags
+                    ? `${card.sub ? card.sub + ' · ' : ''}${card.tags}`
+                    : (workFallback || this.t('bioFallback'));
                 this.bioCache[cacheKey] = fallback;
                 return fallback;
             }
